@@ -1,0 +1,23 @@
+package com.uit.bookexchange.api;
+
+import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+
+@RestControllerAdvice
+public class ApiErrors {
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    ResponseEntity<?> malformed() { return ResponseEntity.badRequest().body(Map.of("message", "JSON không hợp lệ hoặc sai kiểu dữ liệu.")); }
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<?> api(ApiException e) { return ResponseEntity.status(e.status).body(Map.of("message", e.getMessage())); }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<?> validation(MethodArgumentNotValidException e) {
+        var errors = e.getBindingResult().getFieldErrors().stream()
+            .map(f -> Map.of("field", f.getField(), "message", f.getDefaultMessage())).toList();
+        return ResponseEntity.badRequest().body(Map.of("message", "Dữ liệu không hợp lệ.", "errors", errors));
+    }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<?> conflict() { return ResponseEntity.status(409).body(Map.of("message", "Dữ liệu trùng lặp hoặc không đáp ứng ràng buộc.")); }
+}

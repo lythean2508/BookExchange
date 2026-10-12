@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BookExchange — Swagger Sprint 4</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui.css" crossorigin="anonymous">
+  <style>body{margin:0;background:#fafafa}.guide{padding:16px 24px;font:16px/1.6 system-ui;background:#eef4ff}.guide a{color:#174ea6}</style>
+</head>
+<body>
+  <div class="guide">BookExchange — Lý Thế An · Sprint 4. Đăng nhập, sao chép <code>accessToken</code>, chọn <b>Authorize</b> và dán token (không thêm chữ Bearer).<br>
+    <a href="./openapi.json" download="bookexchange-openapi.json">Tải đặc tả OpenAPI JSON</a>. Try it out gọi API thật và có thể thay đổi dữ liệu. Giao diện cần Internet để tải Swagger UI.</div>
+  <div id="swagger-ui">Đang tải Swagger UI… Nếu không tải được, kiểm tra kết nối Internet hoặc tải file OpenAPI ở trên.</div>
+  <script src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-bundle.js" crossorigin="anonymous"></script>
+  <script>
+    async function startDocs() {
+      const response = await fetch('./openapi.json');
+      if (!response.ok) throw new Error('Không tải được OpenAPI.');
+      const spec = await response.json();
+      const defaultsResponse = await fetch('./local-defaults');
+      if (defaultsResponse.ok) {
+        const defaults = await defaultsResponse.json();
+        for (const schema of Object.values(spec.components.schemas)) {
+          const p = schema.properties || {};
+          if (p.email && defaults.email) p.email.example = defaults.email;
+          if (p.universityId) p.universityId.example = defaults.universityId;
+          if (p.campusId) p.campusId.example = defaults.campusId;
+        }
+        spec.info.description += '\n\nChế độ LOCAL: đã seed trường/campus, ví dụ dùng ID thực và Gmail trong cấu hình. Đăng ký cho phép Gmail để nhận OTP thật. Không tự tạo tài khoản sinh viên.';
+      }
+      window.ui = SwaggerUIBundle({
+        spec, dom_id: '#swagger-ui', deepLinking: true,
+        validatorUrl: null, persistAuthorization: false,
+        presets: [SwaggerUIBundle.presets.apis], layout: 'BaseLayout'
+      });
+    }
+    if (window.SwaggerUIBundle) startDocs().catch(error => {
+      document.getElementById('swagger-ui').textContent = error.message;
+    });
+  </script>
+</body>
+</html>

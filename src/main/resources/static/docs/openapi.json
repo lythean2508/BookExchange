@@ -1,0 +1,929 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "BookExchange — API Sprint 4",
+    "version": "1.0.0",
+    "description": "Tài liệu API hiện có của Lý Thế An — Đồ án 1 UIT. Backend Spring Boot, MySQL. Luồng thử: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize → hồ sơ/đổi mật khẩu. Chỉ mô tả endpoint đã triển khai; chưa có API quản trị nghiệp vụ. Trường chuỗi bắt buộc không được chỉ chứa khoảng trắng. Email/tên miền/ID minh họa cần thay bằng cấu hình thực. Lỗi hạ tầng ngoài các trường hợp liệt kê có thể trả 5xx.",
+    "contact": {
+      "name": "Lý Thế An"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Backend đang phục vụ tài liệu này"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Hệ thống"
+    },
+    {
+      "name": "Xác thực"
+    },
+    {
+      "name": "Hồ sơ cá nhân"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Hệ thống"
+        ],
+        "operationId": "health",
+        "summary": "Kiểm tra kết nối database",
+        "description": "Thực hiện SELECT 1. Khi database lỗi, server có thể trả 5xx theo xử lý mặc định Spring Boot.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "operationId": "register",
+        "summary": "Đăng ký sinh viên",
+        "description": "Tạo MEMBER/PENDING_VERIFICATION và gửi OTP. Chọn ID trường/campus đã có trong MySQL. Không nhận role/status/trustScore từ client. Gửi SMTP lỗi sẽ rollback tài khoản và OTP.",
+        "responses": {
+          "201": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "operationId": "login",
+        "summary": "Đăng nhập lấy JWT",
+        "description": "Chỉ tài khoản ACTIVE được đăng nhập. JWT có hiệu lực 3600 giây; đổi/reset mật khẩu, khóa tài khoản hoặc thay vai trò làm token cũ không còn hợp lệ.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "operationId": "verifyEmail",
+        "summary": "Xác minh email",
+        "description": "OTP dùng một lần. Nhập sai làm vô hiệu hóa mã; yêu cầu mã mới sau khoảng chờ gửi lại 60 giây.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/resend-verification": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "operationId": "resendVerification",
+        "summary": "Gửi lại OTP xác minh",
+        "description": "Luôn trả thông báo chung HTTP 200 khi tài khoản không phù hợp hoặc không tồn tại. Không gửi lại trong vòng 60 giây. Xác minh chỉ dành cho PENDING_VERIFICATION; reset chỉ dành cho ACTIVE.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "operationId": "forgotPassword",
+        "summary": "Yêu cầu OTP đặt lại mật khẩu",
+        "description": "Luôn trả thông báo chung HTTP 200 khi tài khoản không phù hợp hoặc không tồn tại. Không gửi lại trong vòng 60 giây. Xác minh chỉ dành cho PENDING_VERIFICATION; reset chỉ dành cho ACTIVE.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "operationId": "resetPassword",
+        "summary": "Đặt lại mật khẩu bằng OTP",
+        "description": "OTP RESET_PASSWORD đúng và chưa hết hạn mới được dùng. Đổi mật khẩu thành công vô hiệu hóa JWT cũ, cần đăng nhập lại.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "operationId": "getProfile",
+        "summary": "Xem hồ sơ của tôi",
+        "description": "Lấy userId từ JWT. Không trả password hoặc mã OTP.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "operationId": "updateProfile",
+        "summary": "Cập nhật hồ sơ",
+        "description": "PUT thay fullName, phone, avatar, campusId. Bỏ qua hoặc gửi null ở trường tùy chọn sẽ xóa giá trị hiện tại. Không thay email, studentCode, universityId, role, status hoặc trustScore. Campus phải thuộc trường của tài khoản.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/change-password": {
+      "post": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "operationId": "changePassword",
+        "summary": "Đổi mật khẩu hiện tại",
+        "description": "Cần JWT và mật khẩu hiện tại đúng. Thành công làm tất cả JWT cũ và OTP reset của tài khoản mất hiệu lực; đăng nhập lại.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/reputation": {
+      "get": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "operationId": "getReputation",
+        "summary": "Xem uy tín cơ bản",
+        "description": "Đọc USERS.trust_score và đếm REVIEWS theo reviewee_id. Chưa tính lại điểm hoặc tạo đánh giá trong Sprint 4.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reputation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Dán accessToken nhận từ login. Không thêm tiền tố Bearer trong ô Authorize."
+      }
+    },
+    "schemas": {
+      "Message": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Thao tác thành công."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Dữ liệu không hợp lệ."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "example": "email"
+                },
+                "message": {
+                  "type": "string",
+                  "example": "must be a well-formed email address"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "fullName",
+          "studentCode",
+          "universityId"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "an@student.test",
+            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 10,
+            "maxLength": 72,
+            "writeOnly": true,
+            "description": "Ít nhất 10 ký tự và tối đa 72 byte UTF-8.",
+            "example": "Password123!"
+          },
+          "fullName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Lý Thế An"
+          },
+          "studentCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "example": "24520001"
+          },
+          "universityId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "campusId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true,
+            "example": 1,
+            "description": "Cơ sở thuộc trường của sinh viên. Cho phép null."
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "an@student.test",
+            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 1,
+            "maxLength": 72,
+            "writeOnly": true,
+            "example": "Password123!"
+          }
+        }
+      },
+      "EmailRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "an@student.test",
+            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+          }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "otp"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "an@student.test",
+            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+          },
+          "otp": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "example": "123456",
+            "description": "Mã thực nhận qua email; hiệu lực 10 phút. Nhập sai một lần làm mã hiện hành mất hiệu lực."
+          }
+        }
+      },
+      "ResetRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "otp",
+          "newPassword"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "an@student.test",
+            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+          },
+          "otp": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "example": "123456",
+            "description": "Mã thực nhận qua email; hiệu lực 10 phút. Nhập sai một lần làm mã hiện hành mất hiệu lực."
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 10,
+            "maxLength": 72,
+            "writeOnly": true,
+            "description": "Ít nhất 10 ký tự và tối đa 72 byte UTF-8.",
+            "example": "Password123!"
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 1,
+            "maxLength": 72,
+            "writeOnly": true,
+            "example": "Password123!"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 10,
+            "maxLength": 72,
+            "writeOnly": true,
+            "description": "Ít nhất 10 ký tự và tối đa 72 byte UTF-8.",
+            "example": "Password123!"
+          }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "required": [
+          "fullName"
+        ],
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Lý Thế An"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[+0-9() .-]{5,20}$",
+            "example": "0901234567"
+          },
+          "avatar": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000,
+            "pattern": "^https?://[^\\s]+$",
+            "example": "https://example.com/avatar.jpg"
+          },
+          "campusId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true,
+            "example": 1,
+            "description": "Cơ sở thuộc trường của sinh viên. Cho phép null."
+          }
+        }
+      },
+      "Token": {
+        "type": "object",
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "JWT HS256. Không chứa hash mật khẩu hoặc OTP."
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ],
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "format": "int64",
+            "example": 3600,
+            "description": "Thời hạn tính bằng giây."
+          }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "required": [
+          "userId",
+          "email",
+          "fullName",
+          "studentCode",
+          "universityId",
+          "campusId",
+          "phone",
+          "avatar",
+          "trustScore",
+          "reviewCount",
+          "role",
+          "status"
+        ],
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "an@student.test",
+            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Lý Thế An"
+          },
+          "studentCode": {
+            "type": "string",
+            "example": "24520001"
+          },
+          "universityId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "campusId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true,
+            "example": 1,
+            "description": "Cơ sở thuộc trường của sinh viên. Cho phép null."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatar": {
+            "type": "string",
+            "nullable": true
+          },
+          "trustScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5,
+            "example": 0.0
+          },
+          "reviewCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "example": 0
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ADMIN"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_VERIFICATION",
+              "ACTIVE",
+              "LOCKED"
+            ]
+          }
+        }
+      },
+      "Reputation": {
+        "type": "object",
+        "required": [
+          "trustScore",
+          "reviewCount"
+        ],
+        "properties": {
+          "trustScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5,
+            "example": 0.0
+          },
+          "reviewCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "example": 0
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "database"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP"
+            ]
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "UP"
+            ]
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Dữ liệu không hợp lệ, JSON sai kiểu, trường/campus sai hoặc OTP sai/hết hạn. errors chỉ có trong lỗi validation trường.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Thiếu JWT, JWT hết hạn/sai/đã vô hiệu hóa hoặc thông tin đăng nhập sai.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Tài khoản chưa xác minh, đã khóa khi đăng nhập hoặc thiếu quyền.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Email/mã sinh viên trùng hoặc không đáp ứng ràng buộc database.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "SMTP không gửi được, trường chưa cấu hình tên miền hoặc thiếu vai trò MEMBER.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Vượt 30 POST xác thực/IP/15 phút. Hạn mức chung cho toàn bộ /api/v1/auth/**, lưu trong RAM từng tiến trình.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "description": "Số giây cần chờ trước khi thử lại.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 900
+          }
+        }
+      }
+    }
+  }
+}
