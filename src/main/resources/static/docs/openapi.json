@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "BookExchange — API Sprint 4",
-    "version": "1.0.0",
-    "description": "Tài liệu API hiện có của Lý Thế An — Đồ án 1 UIT. Backend Spring Boot, MySQL. Luồng thử: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize → hồ sơ/đổi mật khẩu. Chỉ mô tả endpoint đã triển khai; chưa có API quản trị nghiệp vụ. Trường chuỗi bắt buộc không được chỉ chứa khoảng trắng. Email/tên miền/ID minh họa cần thay bằng cấu hình thực. Lỗi hạ tầng ngoài các trường hợp liệt kê có thể trả 5xx.",
+    "title": "BookExchange — API Sprint 4 & 5",
+    "version": "1.1.0",
+    "description": "Tài liệu API hiện có của Lý Thế An — Đồ án 1 UIT. Backend Spring Boot, MySQL. Luồng thử: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize → hồ sơ/đổi mật khẩu. Chỉ mô tả endpoint đã triển khai; chưa có API quản trị nghiệp vụ. Trường chuỗi bắt buộc không được chỉ chứa khoảng trắng. Email/tên miền/ID minh họa cần thay bằng cấu hình thực. Lỗi hạ tầng ngoài các trường hợp liệt kê có thể trả 5xx.\nSprint 5: bài đăng, ảnh JPEG/PNG tối đa 6 ảnh/bài, FULLTEXT và bộ lọc. Bài mới/sửa/đổi ảnh cần ADMIN duyệt trước khi công khai.",
     "contact": {
       "name": "Lý Thế An"
     }
@@ -23,6 +23,18 @@
     },
     {
       "name": "Hồ sơ cá nhân"
+    },
+    {
+      "name": "Bài đăng"
+    },
+    {
+      "name": "Ảnh bài đăng"
+    },
+    {
+      "name": "Duyệt bài"
+    },
+    {
+      "name": "Danh mục đăng bài"
     }
   ],
   "security": [
@@ -431,6 +443,936 @@
             "$ref": "#/components/responses/Unauthorized"
           }
         }
+      }
+    },
+    "/api/v1/items": {
+      "post": {
+        "tags": [
+          "Bài đăng"
+        ],
+        "summary": "Tạo bài chờ duyệt",
+        "operationId": "postApiV1Items",
+        "description": "JWT thành viên. Giá theo tradeType; campus phải thuộc trường của người đăng, subject phải thuộc trường của campus. Không nhận userId/status/approvedBy từ client.",
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemRequest"
+              }
+            }
+          }
+        },
+        "parameters": []
+      },
+      "get": {
+        "tags": [
+          "Bài đăng"
+        ],
+        "summary": "Tìm kiếm bài công khai",
+        "operationId": "getApiV1Items",
+        "description": "Chỉ AVAILABLE. q dùng MySQL FULLTEXT natural language: từ quá ngắn/stopword có thể không khớp, không phải tìm chuỗi con. Kết hợp bộ lọc bằng AND. Bộ lọc giá loại bài EXCHANGE có giá null. page bắt đầu từ 0. categoryId lọc đúng danh mục, không tự gồm danh mục con.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "universityId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "campusId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tradeType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GIVEAWAY",
+                "EXCHANGE",
+                "SALE"
+              ]
+            }
+          },
+          {
+            "name": "minPrice",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "minCondition",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "priceAsc",
+                "priceDesc"
+              ],
+              "default": "newest"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/items/{id}": {
+      "get": {
+        "tags": [
+          "Bài đăng"
+        ],
+        "summary": "Xem chi tiết bài",
+        "operationId": "getApiV1ItemsId",
+        "description": "Bài AVAILABLE xem công khai. Chủ bài/ADMIN gửi JWT để xem bài chưa công khai.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Bài đăng"
+        ],
+        "summary": "Sửa bài của tôi",
+        "operationId": "putApiV1ItemsId",
+        "description": "Thay toàn bộ nội dung; trả về PENDING để duyệt lại. Chặn RESERVED/COMPLETED.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Bài đăng"
+        ],
+        "summary": "Ẩn bài của tôi",
+        "operationId": "deleteApiV1ItemsId",
+        "description": "Đổi trạng thái HIDDEN, giữ lịch sử và ảnh. Chặn RESERVED/COMPLETED.",
+        "responses": {
+          "204": {
+            "description": "Thành công, không có response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/me/items": {
+      "get": {
+        "tags": [
+          "Bài đăng"
+        ],
+        "summary": "Bài đăng của tôi",
+        "operationId": "getApiV1MeItems",
+        "description": "Lấy chủ bài từ JWT; gồm cả bài chưa công khai.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "AVAILABLE",
+                "RESERVED",
+                "COMPLETED",
+                "REJECTED",
+                "HIDDEN"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/items": {
+      "get": {
+        "tags": [
+          "Duyệt bài"
+        ],
+        "summary": "Danh sách chờ duyệt",
+        "operationId": "getApiV1AdminItems",
+        "description": "Yêu cầu ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/items/{id}/images": {
+      "post": {
+        "tags": [
+          "Ảnh bài đăng"
+        ],
+        "summary": "Upload nhiều ảnh",
+        "operationId": "postApiV1ItemsIdImages",
+        "description": "Chủ bài; tối đa 6 ảnh tổng cộng. files là nhiều file JPEG/PNG, mỗi file <=5 MB, <=20 megapixel. Thu nhỏ cạnh dài <=1600px, JPEG quality 0.82, nền trắng cho PNG trong suốt. Tự chọn ảnh đầu làm bìa nếu chưa có. Bài trở lại PENDING. Không hỗ trợ SVG/GIF/WebP/HEIC.",
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemImage"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "description": "Vượt giới hạn 5 MB/file hoặc 32 MB/request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage không ghi được.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 6,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "required": [
+                  "files"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/items/{id}/images/{imageId}": {
+      "delete": {
+        "tags": [
+          "Ảnh bài đăng"
+        ],
+        "summary": "Xóa ảnh",
+        "operationId": "deleteApiV1ItemsIdImagesImageid",
+        "description": "Chủ bài. Xóa bìa sẽ chọn ảnh còn lại đầu tiên làm bìa. Bài về PENDING; xóa file sau commit DB.",
+        "responses": {
+          "204": {
+            "description": "Thành công, không có response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/items/{id}/images/{imageId}/thumbnail": {
+      "put": {
+        "tags": [
+          "Ảnh bài đăng"
+        ],
+        "summary": "Chọn ảnh bìa",
+        "operationId": "putApiV1ItemsIdImagesImageidThumbnail",
+        "description": "Chủ bài; tối đa một ảnh bìa; bài về PENDING.",
+        "responses": {
+          "204": {
+            "description": "Thành công, không có response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/items/{id}/images/{imageId}/content": {
+      "get": {
+        "tags": [
+          "Ảnh bài đăng"
+        ],
+        "summary": "Đọc nội dung ảnh",
+        "operationId": "getApiV1ItemsIdImagesImageidContent",
+        "description": "Chỉ công khai khi bài AVAILABLE; chủ bài/ADMIN cần token cho bài chưa duyệt. Không cache response.",
+        "responses": {
+          "200": {
+            "description": "Ảnh đã nén",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/items/{id}/moderation": {
+      "put": {
+        "tags": [
+          "Duyệt bài"
+        ],
+        "summary": "Duyệt hoặc từ chối bài",
+        "operationId": "putApiV1AdminItemsIdModeration",
+        "description": "Yêu cầu ADMIN. Chỉ xử lý PENDING. approve=false bắt buộc reason. Không tự cấp quyền ADMIN cho tài khoản test.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Moderation"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/item-catalog": {
+      "get": {
+        "tags": [
+          "Danh mục đăng bài"
+        ],
+        "summary": "Danh mục dùng khi đăng bài",
+        "operationId": "getApiV1Item-Catalog",
+        "description": "API chỉ đọc: lấy ID thật trước khi tạo bài. Profile local seed thêm 2 nhóm đồ dùng và môn IT001.",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCatalog"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Không tồn tại hoặc bài chưa công khai và bạn không có quyền xem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [],
+        "parameters": []
       }
     }
   },
@@ -849,6 +1791,305 @@
             "enum": [
               "UP"
             ]
+          }
+        }
+      },
+      "ItemRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Giáo trình Giải tích"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "example": "Sách còn tốt, có ghi chú một số trang."
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "subjectId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "campusId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "tradeType": {
+            "type": "string",
+            "enum": [
+              "GIVEAWAY",
+              "EXCHANGE",
+              "SALE"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 999999999999,
+            "multipleOf": 1,
+            "description": "GIVEAWAY=0; EXCHANGE=null; SALE>0. Đơn vị VND."
+          },
+          "desiredExchange": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "itemCondition": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "conditionNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "categoryId",
+          "campusId",
+          "tradeType",
+          "itemCondition"
+        ],
+        "example": {
+          "title": "Giáo trình Giải tích",
+          "description": "Sách Giải tích còn tốt, dành cho sinh viên.",
+          "categoryId": 1,
+          "subjectId": null,
+          "campusId": 1,
+          "tradeType": "SALE",
+          "price": 50000,
+          "itemCondition": 90
+        }
+      },
+      "ItemImage": {
+        "type": "object",
+        "properties": {
+          "imageId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "isThumbnail": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string",
+            "description": "URL tương đối trả JPEG. Ảnh bài chưa duyệt cần Bearer token của chủ bài hoặc ADMIN."
+          }
+        },
+        "required": [
+          "imageId",
+          "position",
+          "isThumbnail",
+          "url"
+        ]
+      },
+      "Item": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Giáo trình Giải tích"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "example": "Sách còn tốt, có ghi chú một số trang."
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "subjectId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "campusId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "tradeType": {
+            "type": "string",
+            "enum": [
+              "GIVEAWAY",
+              "EXCHANGE",
+              "SALE"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 999999999999,
+            "multipleOf": 1,
+            "description": "GIVEAWAY=0; EXCHANGE=null; SALE>0. Đơn vị VND."
+          },
+          "desiredExchange": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "itemCondition": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "conditionNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "AVAILABLE",
+              "RESERVED",
+              "COMPLETED",
+              "REJECTED",
+              "HIDDEN"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "images": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/components/schemas/ItemImage"
+            }
+          }
+        },
+        "required": [
+          "itemId",
+          "userId",
+          "title",
+          "description",
+          "status",
+          "images"
+        ]
+      },
+      "ItemPage": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "content",
+          "page",
+          "size",
+          "totalElements",
+          "totalPages"
+        ]
+      },
+      "Moderation": {
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          }
+        },
+        "required": [
+          "approve"
+        ]
+      },
+      "ItemCatalog": {
+        "type": "object",
+        "properties": {
+          "universities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
           }
         }
       }

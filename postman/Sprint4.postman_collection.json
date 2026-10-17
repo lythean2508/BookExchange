@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "BookExchange - Sprint 4",
+    "name": "BookExchange - Sprint 4 & 5",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -43,6 +43,14 @@
       "key": "campusId",
       "value": "null",
       "type": "string"
+    },
+    {
+      "key": "itemId",
+      "value": "1"
+    },
+    {
+      "key": "imageId",
+      "value": "1"
     }
   ],
   "item": [
@@ -331,6 +339,292 @@
             }
           }
         }
+      }
+    },
+    {
+      "name": "Sprint 5 - Tạo bài chờ duyệt",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/items",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"Giáo trình Giải tích\", \"description\": \"Sách Giải tích còn tốt, dành cho sinh viên.\", \"categoryId\": 1, \"subjectId\": null, \"campusId\": 1, \"tradeType\": \"SALE\", \"price\": 50000, \"itemCondition\": 90}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Sprint 5 - Tìm kiếm bài công khai",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/items",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Xem chi tiết bài",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/items/{{itemId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Sửa bài của tôi",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/v1/items/{{itemId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"Giáo trình Giải tích\", \"description\": \"Sách Giải tích còn tốt, dành cho sinh viên.\", \"categoryId\": 1, \"subjectId\": null, \"campusId\": 1, \"tradeType\": \"SALE\", \"price\": 50000, \"itemCondition\": 90}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Sprint 5 - Ẩn bài của tôi",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/items/{{itemId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Bài đăng của tôi",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/me/items",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Danh sách chờ duyệt",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/admin/items",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Upload nhiều ảnh",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/items/{{itemId}}/images",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "files",
+              "type": "file",
+              "src": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Sprint 5 - Xóa ảnh",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/items/{{itemId}}/images/{{imageId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Chọn ảnh bìa",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/v1/items/{{itemId}}/images/{{imageId}}/thumbnail",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Đọc nội dung ảnh",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/items/{{itemId}}/images/{{imageId}}/content",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
+      }
+    },
+    {
+      "name": "Sprint 5 - Duyệt hoặc từ chối bài",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/v1/admin/items/{{itemId}}/moderation",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"approve\": true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Sprint 5 - Danh mục dùng khi đăng bài",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/item-catalog",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": []
       }
     }
   ]

@@ -1,4 +1,6 @@
-# BookExchange — Sprint 3 & 4 (Lý Thế An)
+# BookExchange — Sprint 3, 4 & 5 (Lý Thế An)
+
+Sprint 5 đã bổ sung bài đăng, ảnh và FULLTEXT. Xem [hướng dẫn Sprint 5](SPRINT5.md). Schema khởi tạo mới: `database/schema.sql`. Swagger gồm 24 operation; file OpenAPI tĩnh được cập nhật cùng mã nguồn.
 
 Phần backend theo bảng phân công trang 8 của đề cương: kết nối MySQL, đăng ký/đăng nhập, JWT và Spring Security, hồ sơ cá nhân và điểm uy tín cơ bản. Giao diện React và quản lý danh mục thuộc phần Nguyễn Huy Bình, chưa triển khai trong thư mục này.
 

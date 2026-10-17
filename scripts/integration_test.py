@@ -19,12 +19,12 @@ import urllib.request
 import urllib.error
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--schema', required=True)
+parser.add_argument('--schema', default=str(Path(__file__).resolve().parents[1]/'database/schema.sql'))
 parser.add_argument('--mysql', required=True)
 parser.add_argument('--java', default='java')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-schema = 'sprint4_test_' + secrets.token_hex(6)
+schema = 'sprint5_test_' + secrets.token_hex(6)
 
 def sql(statement, database=False):
     command = [args.mysql, '--no-defaults', '--host=127.0.0.1', '--port=13317',
@@ -75,7 +75,8 @@ environment = os.environ.copy()
 environment.update(DB_URL=f'jdbc:mysql://127.0.0.1:13317/{schema}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true',
     DB_USERNAME='root', DB_PASSWORD='', JWT_SECRET=secrets.token_urlsafe(48), OTP_SECRET=secrets.token_urlsafe(48),
     STUDENT_EMAIL_DOMAINS='1=student.test;2=other.test', SMTP_HOST='127.0.0.1',
-    SMTP_PORT=str(server.server_address[1]), SMTP_AUTH='false', SMTP_STARTTLS='false',
+    SMTP_PORT=str(server.server_address[1]), SMTP_AUTH='false', SMTP_STARTTLS='false', SMTP_STARTTLS_REQUIRED='false',
+    SPRING_PROFILES_ACTIVE='integration', SMTP_TEST_CONNECTION='false', UPLOAD_DIRECTORY=str(root/'target'/schema/'uploads'),
     SERVER_PORT='18083', SERVER_ADDRESS='127.0.0.1', MAIL_FROM='test@student.test')
 log_path = root / 'target' / 'integration-server.log'
 results = []
@@ -140,6 +141,88 @@ with log_path.open('w', encoding='utf-8') as log:
         assert request('GET','/me',token=token)['fullName'] == 'An Updated'
         assert request('GET','/me/reputation',token=token)['reviewCount'] == 0
         passed('Profile update and basic reputation work')
+        # Sprint 5: fixture accounts are created ONLY in this isolated database.
+        sql("INSERT INTO CATEGORIES(category_name) VALUES('Books'); INSERT INTO SUBJECTS(university_id,subject_code,subject_name) VALUES(1,'IT001','Programming'),(2,'OTHER','Other');", True)
+        for address, code, role in [('other@student.test','TESTOTHER','MEMBER'),('admin@student.test','TESTADMIN','ADMIN')]:
+            sql(f"INSERT INTO USERS(role_id,university_id,campus_id,student_code,full_name,email,password,status) SELECT r.role_id,1,1,'{code}','Fixture','{address}',u.password,'ACTIVE' FROM USERS u CROSS JOIN ROLES r WHERE u.email='an@student.test' AND r.role_name='{role}';",True)
+        other=request('POST','/auth/login',dict(email='other@student.test',password='Password123!'))['accessToken']
+        admin=request('POST','/auth/login',dict(email='admin@student.test',password='Password123!'))['accessToken']
+        item=dict(title='Calculus textbook',description='University calculus textbook for students',categoryId=1,subjectId=1,campusId=1,tradeType='SALE',price=50000,itemCondition=90)
+        request('POST','/items',item,expected=401)
+        request('POST','/items',dict(item,tradeType='GIVEAWAY'),token,400)
+        request('POST','/items',dict(item,subjectId=2),token,400)
+        request('POST','/items',dict(item,itemCondition=101),token,400)
+        created=request('POST','/items',item,token,201)
+        item_id=created['itemId']
+        assert created['status']=='PENDING'
+        request('GET',f'/items/{item_id}',expected=404)
+        request('PUT',f'/items/{item_id}',item,other,403)
+        assert request('GET','/items')['totalElements']==0
+        assert request('GET','/me/items',token=token)['totalElements']==1
+        for kind,price in [('GIVEAWAY',0),('EXCHANGE',None)]:
+            request('POST','/items',dict(item,tradeType=kind,price=price),token,201)
+        passed('Item creation enforces price/condition/school, ownership and pending visibility')
+        request('PUT',f'/admin/items/{item_id}/moderation',dict(approve=True),token,403)
+        assert request('GET','/admin/items',token=admin)['totalElements']==3
+        request('PUT',f'/admin/items/{item_id}/moderation',dict(approve=True),admin)
+        result=request('GET','/items?q=calculus&universityId=1&categoryId=1&subjectId=1&tradeType=SALE&minPrice=10000&maxPrice=60000&minCondition=80&sort=priceAsc')
+        assert result['totalElements']==1 and result['content'][0]['itemId']==item_id
+        assert request('GET','/items?minPrice=60001')['totalElements']==0
+        assert request('GET','/items?page=1&size=1')['content']==[]
+        request('GET','/items?size=100',expected=400)
+        request('GET','/items?sort=DROP',expected=400)
+        request('GET','/items?minPrice=10&maxPrice=1',expected=400)
+        passed('Admin moderation, FULLTEXT search, combined filters and pagination')
+        import struct, zlib
+        def chunk(kind,data):
+            return struct.pack('!I',len(data))+kind+data+struct.pack('!I',zlib.crc32(kind+data)&0xffffffff)
+        png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('!IIBBBBB',2,2,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b'\x00'+b'\xff\x00\x00'*2+b'\x00'+b'\xff\x00\x00'*2))+chunk(b'IEND',b'')
+        def upload(count, data=png, auth=token):
+            boundary='Boundary'+secrets.token_hex(12)
+            body=b''
+            for i in range(count):
+                body+=f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="photo.png"\r\nContent-Type: image/png\r\n\r\n'.encode()+data+b'\r\n'
+            body+=f'--{boundary}--\r\n'.encode()
+            req=urllib.request.Request(f'http://127.0.0.1:18083/api/v1/items/{item_id}/images',data=body,headers={'Content-Type':'multipart/form-data; boundary='+boundary,'Authorization':'Bearer '+auth})
+            try: response=urllib.request.urlopen(req,timeout=20)
+            except urllib.error.HTTPError as e: response=e
+            return response.status,json.loads(response.read())
+        assert upload(1,auth=other)[0]==403
+        assert upload(1,b'fake image')[0]==400
+        assert sql(f'SELECT COUNT(*) FROM ITEM_IMAGES WHERE item_id={item_id}',True)=='0'
+        # Racing requests must serialize on the parent row, so only one batch fits.
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            outcomes=list(pool.map(lambda _:upload(4),range(2)))
+        assert sorted(x[0] for x in outcomes)==[201,400],outcomes
+        code,images=upload(2)
+        assert code==201 and len(images)==6
+        assert sum(x['isThumbnail'] for x in images)==1
+        assert upload(1)[0]==400
+        assert request('GET',f'/items/{item_id}',token=token)['status']=='PENDING'
+        request('GET',f'/items/{item_id}',expected=404)
+        last=images[-1]['imageId']
+        request('PUT',f'/items/{item_id}/images/{last}/thumbnail',token=token,expected=204)
+        request('DELETE',f'/items/{item_id}/images/{last}',token=token,expected=204)
+        updated=request('GET',f'/items/{item_id}',token=token)
+        assert len(updated['images'])==5 and sum(x['isThumbnail'] for x in updated['images'])==1
+        assert len(list((root/'target'/schema/'uploads').glob('*.jpg')))==5
+        image_url=updated['images'][0]['url']
+        request('GET',image_url.removeprefix('/api/v1'),expected=404)
+        request('PUT',f'/admin/items/{item_id}/moderation',dict(approve=True),admin)
+        with urllib.request.urlopen('http://127.0.0.1:18083'+image_url) as r:
+            assert r.headers['Content-Type'].startswith('image/jpeg') and r.read().startswith(b'\xff\xd8')
+        passed('Concurrent uploads enforce six images, validate content, JPEG conversion, thumbnail and storage deletion')
+        request('PUT',f'/items/{item_id}',dict(item,title='Updated calculus book'),token)
+        request('GET',f'/items/{item_id}',expected=404)
+        request('PUT',f'/admin/items/{item_id}/moderation',dict(approve=False),admin,400)
+        request('PUT',f'/admin/items/{item_id}/moderation',dict(approve=False,reason='Needs clearer description'),admin)
+        assert request('GET',f'/items/{item_id}',token=token)['status']=='REJECTED'
+        request('PUT',f'/items/{item_id}',item,token)
+        request('DELETE',f'/items/{item_id}',token=other,expected=403)
+        request('DELETE',f'/items/{item_id}',token=token,expected=204)
+        assert request('GET',f'/items/{item_id}',token=token)['status']=='HIDDEN'
+        passed('Edits require reapproval, rejection reason enforced, owner can hide without deleting history')
         request('POST','/me/change-password',dict(currentPassword=login['password'],newPassword='Changed123!'),token)
         request('GET','/me',token=token,expected=401)
         login['password']='Changed123!'
