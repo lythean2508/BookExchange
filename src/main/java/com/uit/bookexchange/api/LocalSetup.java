@@ -23,6 +23,9 @@ public class LocalSetup implements ApplicationRunner {
             db.update("INSERT INTO ROLES(role_name) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM ROLES WHERE role_name=?)", role, role);
         db.update("INSERT INTO UNIVERSITIES(university_name) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM UNIVERSITIES WHERE university_name=?)", SCHOOL, SCHOOL);
         long school = schoolId();
+        for (String category : new String[]{"Sách và giáo trình", "Đồ dùng học tập"})
+            db.update("INSERT INTO CATEGORIES(category_name) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM CATEGORIES WHERE category_name=? AND parent_id IS NULL)",category,category);
+        db.update("INSERT INTO SUBJECTS(university_id,subject_code,subject_name) SELECT ?,'IT001','Nhập môn lập trình' WHERE NOT EXISTS (SELECT 1 FROM SUBJECTS WHERE university_id=? AND subject_code='IT001')",school,school);
         db.update("INSERT INTO CAMPUSES(university_id,campus_name,address) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM CAMPUSES WHERE university_id=? AND campus_name=?)",
             school, CAMPUS, "Khu đô thị Đại học Quốc gia TP.HCM", school, CAMPUS);
     }
