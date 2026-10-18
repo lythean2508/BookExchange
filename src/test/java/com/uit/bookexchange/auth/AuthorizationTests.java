@@ -52,4 +52,19 @@ class AuthorizationTests {
     @Test void memberCanAccessProtectedApi() throws Exception {
         mvc.perform(get("/api/v1/private/probe").header("Authorization",bearer("MEMBER"))).andExpect(status().isOk());
     }
+    @Test void frontendCanPreflightLoginWithoutToken() throws Exception {
+        mvc.perform(options("/api/v1/auth/login")
+            .header("Origin","http://localhost:5173")
+            .header("Access-Control-Request-Method","POST")
+            .header("Access-Control-Request-Headers","content-type"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
+    }
+    @Test void unapprovedOriginIsRejected() throws Exception {
+        mvc.perform(options("/api/v1/auth/login")
+            .header("Origin","https://unapproved.example")
+            .header("Access-Control-Request-Method","POST"))
+            .andExpect(status().isForbidden())
+            .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
 }

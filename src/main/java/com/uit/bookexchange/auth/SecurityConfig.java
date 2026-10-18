@@ -59,7 +59,7 @@ public class SecurityConfig {
                 new JwtAuthenticationToken(jwt,List.of(new SimpleGrantedAuthority("ROLE_"+jwt.getClaimAsString("role")))))))
             .build();
     }
-    @Bean CorsConfigurationSource cors(@Value("${app.cors.origins}") String origins) {
+    @Bean CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.origins}") String origins) {
         var c=new CorsConfiguration(); c.setAllowedOrigins(Arrays.stream(origins.split(",")).map(String::trim).filter(v -> !v.isBlank()).toList());
         c.setAllowedMethods(List.of("GET","POST","PATCH","PUT","DELETE","OPTIONS"));
         c.setAllowedHeaders(List.of("Authorization","Content-Type"));
