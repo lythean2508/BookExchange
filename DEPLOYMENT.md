@@ -20,6 +20,6 @@ Ngoài Render, mặc định giữ chế độ email trường; đặt `ALLOW_PE
 
 ## Phần chưa hoàn thiện trên môi trường online
 
-Chưa cấu hình dịch vụ gửi OTP qua HTTPS. Backend hiện gửi SMTP; không coi luồng đăng ký/quên mật khẩu online là sẵn sàng cho đến khi hoàn tất phần này.
+Đã tích hợp Brevo HTTPS API cho Render và giữ SMTP cho local. Cần thêm `BREVO_API_KEY` và `MAIL_FROM` đã xác minh trước khi gửi OTP online được. Xem [hướng dẫn mail](MAIL-SETUP.md).
 Database online ban đầu chưa có tài khoản test. Tài khoản local không tự đồng bộ lên Aiven.
 Ảnh đang lưu filesystem của container; cần storage bền vững bên ngoài trước khi dùng với dữ liệu cần lưu lâu dài.

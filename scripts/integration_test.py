@@ -74,7 +74,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 environment = os.environ.copy()
 environment.update(DB_URL=f'jdbc:mysql://127.0.0.1:13317/{schema}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true',
     DB_USERNAME='root', DB_PASSWORD='', JWT_SECRET=secrets.token_urlsafe(48), OTP_SECRET=secrets.token_urlsafe(48),
-    STUDENT_EMAIL_DOMAINS='1=student.test;2=other.test', SMTP_HOST='127.0.0.1',
+    STUDENT_EMAIL_DOMAINS='1=student.test;2=other.test', MAIL_PROVIDER='SMTP', ALLOW_PERSONAL_EMAIL='false', SMTP_HOST='127.0.0.1',
     SMTP_PORT=str(server.server_address[1]), SMTP_AUTH='false', SMTP_STARTTLS='false', SMTP_STARTTLS_REQUIRED='false',
     SPRING_PROFILES_ACTIVE='integration', SMTP_TEST_CONNECTION='false', UPLOAD_DIRECTORY=str(root/'target'/schema/'uploads'),
     SERVER_PORT='18083', SERVER_ADDRESS='127.0.0.1', MAIL_FROM='test@student.test')

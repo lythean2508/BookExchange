@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.javamail.JavaMailSender;
+import com.uit.bookexchange.mail.OtpMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import com.uit.bookexchange.api.ApiException;
@@ -22,7 +22,7 @@ class AuthSecurityTests {
         users=mock(UserStore.class); db=mock(JdbcTemplate.class);
         var config=new SecurityConfig(); passwords=config.passwords();
         tokens=new TokenService(config.encoder(SECRET),SECRET,"bookexchange");
-        auth=new AuthService(db,users,passwords,tokens,mock(JavaMailSender.class),SECRET,"test@example.com",new SchoolEmailPolicy("1=example.com"));
+        auth=new AuthService(db,users,passwords,tokens,mock(OtpMailSender.class),SECRET,new SchoolEmailPolicy("1=example.com"));
     }
     User active() { return new User(1,"an@example.com",passwords.encode("Password123!"),"MEMBER","ACTIVE"); }
     @Test void jwtRoundTrip() {

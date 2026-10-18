@@ -7,8 +7,7 @@ import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.*;
-import org.springframework.mail.javamail.JavaMailSender;
+import com.uit.bookexchange.mail.OtpMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,16 +21,15 @@ public class AuthService {
     private final UserStore users;
     private final PasswordEncoder passwords;
     private final TokenService tokens;
-    private final JavaMailSender mail;
+    private final OtpMailSender mail;
     private final String otpSecret;
-    private final String from;
     private final SchoolEmailPolicy emailPolicy;
     private final SecureRandom random=new SecureRandom();
     public AuthService(JdbcTemplate db, UserStore users, PasswordEncoder passwords, TokenService tokens,
-        JavaMailSender mail, @Value("${app.otp.secret}") String otpSecret, @Value("${app.mail.from}") String from,
+        OtpMailSender mail, @Value("${app.otp.secret}") String otpSecret,
         SchoolEmailPolicy emailPolicy) {
         this.db=db; this.users=users; this.passwords=passwords; this.tokens=tokens; this.mail=mail;
-        Secrets.key(otpSecret); this.otpSecret=otpSecret; this.from=from;
+        Secrets.key(otpSecret); this.otpSecret=otpSecret;
         this.emailPolicy=emailPolicy;
     }
     public static String email(String input) { return input.trim().toLowerCase(Locale.ROOT); }
@@ -72,11 +70,8 @@ public class AuthService {
         Instant now=Instant.now();
         db.update("INSERT INTO ACCOUNT_TOKENS(email,otp_code,otp_type,expire_at,created_at) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE otp_code=VALUES(otp_code),expire_at=VALUES(expire_at),created_at=VALUES(created_at)",
             email,hash(email,type,code),type,Timestamp.from(now.plusSeconds(600)),Timestamp.from(now));
-        var message=new SimpleMailMessage(); message.setFrom(from); message.setTo(email);
-        message.setSubject("BookExchange - "+("VERIFY_EMAIL".equals(type)?"Xác minh email":"Đặt lại mật khẩu"));
-        message.setText("Mã xác nhận của bạn: "+code+"\nCó hiệu lực 10 phút. Mã sẽ bị vô hiệu hóa nếu nhập sai. Không chia sẻ mã này.");
-        try { mail.send(message); }
-        catch (MailException e) { throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"Không thể gửi email. Kiểm tra cấu hình SMTP rồi thử lại."); }
+        mail.send(email,"BookExchange - "+("VERIFY_EMAIL".equals(type)?"Xác minh email":"Đặt lại mật khẩu"),
+            "Mã xác nhận của bạn: "+code+"\nCó hiệu lực 10 phút. Mã sẽ bị vô hiệu hóa nếu nhập sai. Không chia sẻ mã này.");
     }
     // Keep the row on a wrong attempt so its resend cooldown cannot be bypassed.
     private boolean consume(String email,String type,String code) {

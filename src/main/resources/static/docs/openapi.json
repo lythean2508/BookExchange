@@ -73,7 +73,7 @@
         ],
         "operationId": "register",
         "summary": "Đăng ký sinh viên",
-        "description": "Tạo MEMBER/PENDING_VERIFICATION và gửi OTP. Chọn ID trường/campus đã có trong MySQL. Không nhận role/status/trustScore từ client. Gửi SMTP lỗi sẽ rollback tài khoản và OTP.",
+        "description": "Tạo MEMBER/PENDING_VERIFICATION và gửi OTP. Chọn ID trường/campus đã có trong MySQL. Không nhận role/status/trustScore từ client. Gửi email lỗi sẽ rollback tài khoản và OTP. Render dùng Brevo HTTPS, cần cấu hình API key và địa chỉ gửi đã xác minh; local dùng SMTP.",
         "responses": {
           "201": {
             "description": "Thành công.",
