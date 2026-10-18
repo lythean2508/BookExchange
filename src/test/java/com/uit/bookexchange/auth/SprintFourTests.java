@@ -8,6 +8,17 @@ import org.junit.jupiter.api.Test;
 import com.uit.bookexchange.api.ApiException;
 
 class SprintFourTests {
+    @Test void personalEmailModeAllowsPersonalAndSchoolMailWithNoDomainMap() {
+        var policy = new SchoolEmailPolicy("");
+        var environment = new org.springframework.mock.env.MockEnvironment()
+            .withProperty("app.registration.allow-personal-email","true");
+        environment.setActiveProfiles("render");
+        org.springframework.test.util.ReflectionTestUtils.setField(policy,"environment",environment);
+        for (String email : new String[]{"an@gmail.com","an@outlook.com","an@gm.uit.edu.vn"})
+            assertDoesNotThrow(() -> policy.validate(1,email));
+        environment.setProperty("app.registration.allow-personal-email","false");
+        assertThrows(ApiException.class, () -> policy.validate(1,"an@gmail.com"));
+    }
     @Test void gmailExceptionRequiresLocalProfileAndExplicitFlag() {
         var policy = new SchoolEmailPolicy("");
         var environment = new org.springframework.mock.env.MockEnvironment();

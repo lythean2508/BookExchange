@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import com.uit.bookexchange.api.ApiException;
 
-/** Cấu hình: universityId=domain1,domain2;universityId=domain3. */
+/** Cho phép email cá nhân khi cấu hình bật; chế độ email trường dùng bảng tên miền. */
 @Component
 public class SchoolEmailPolicy {
     @org.springframework.beans.factory.annotation.Autowired
@@ -31,7 +31,11 @@ public class SchoolEmailPolicy {
     }
     public void validate(long universityId, String email) {
         String normalized = AuthService.email(email);
-        // Ngoại lệ chỉ hoạt động khi có profile local; production luôn dùng email trường.
+        // Email đã được kiểm tra định dạng tại DTO; register luôn tạo PENDING_VERIFICATION.
+        // Xác minh hộp thư không đồng nghĩa xác minh tư cách sinh viên.
+        if (environment != null
+            && environment.getProperty("app.registration.allow-personal-email", Boolean.class, false)) return;
+        // Ngoại lệ Gmail cũ dành cho phát triển local khi chưa bật email cá nhân.
         if (environment != null && environment.matchesProfiles("local")
             && environment.getProperty("app.dev.allow-gmail", Boolean.class, false)
             && normalized.endsWith("@gmail.com")) return;
