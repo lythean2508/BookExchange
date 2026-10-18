@@ -1444,8 +1444,8 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "example": "an@student.test",
-            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+            "example": "an@example.com",
+            "description": "Email được chuẩn hóa trim và chữ thường. Render cho phép email cá nhân hoặc email trường; tài khoản phải xác minh OTP trước khi đăng nhập. Nếu ALLOW_PERSONAL_EMAIL=false, đăng ký chỉ nhận tên miền trong STUDENT_EMAIL_DOMAINS."
           },
           "password": {
             "type": "string",
@@ -1495,8 +1495,8 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "example": "an@student.test",
-            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+            "example": "an@example.com",
+            "description": "Email được chuẩn hóa trim và chữ thường. Render cho phép email cá nhân hoặc email trường; tài khoản phải xác minh OTP trước khi đăng nhập. Nếu ALLOW_PERSONAL_EMAIL=false, đăng ký chỉ nhận tên miền trong STUDENT_EMAIL_DOMAINS."
           },
           "password": {
             "type": "string",
@@ -1518,8 +1518,8 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "example": "an@student.test",
-            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+            "example": "an@example.com",
+            "description": "Email được chuẩn hóa trim và chữ thường. Render cho phép email cá nhân hoặc email trường; tài khoản phải xác minh OTP trước khi đăng nhập. Nếu ALLOW_PERSONAL_EMAIL=false, đăng ký chỉ nhận tên miền trong STUDENT_EMAIL_DOMAINS."
           }
         }
       },
@@ -1534,8 +1534,8 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "example": "an@student.test",
-            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+            "example": "an@example.com",
+            "description": "Email được chuẩn hóa trim và chữ thường. Render cho phép email cá nhân hoặc email trường; tài khoản phải xác minh OTP trước khi đăng nhập. Nếu ALLOW_PERSONAL_EMAIL=false, đăng ký chỉ nhận tên miền trong STUDENT_EMAIL_DOMAINS."
           },
           "otp": {
             "type": "string",
@@ -1557,8 +1557,8 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "example": "an@student.test",
-            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+            "example": "an@example.com",
+            "description": "Email được chuẩn hóa trim và chữ thường. Render cho phép email cá nhân hoặc email trường; tài khoản phải xác minh OTP trước khi đăng nhập. Nếu ALLOW_PERSONAL_EMAIL=false, đăng ký chỉ nhận tên miền trong STUDENT_EMAIL_DOMAINS."
           },
           "otp": {
             "type": "string",
@@ -1691,8 +1691,8 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "example": "an@student.test",
-            "description": "Email được chuẩn hóa trim và chữ thường. Khi đăng ký, tên miền phải khớp trường trong STUDENT_EMAIL_DOMAINS."
+            "example": "an@example.com",
+            "description": "Email được chuẩn hóa trim và chữ thường. Render cho phép email cá nhân hoặc email trường; tài khoản phải xác minh OTP trước khi đăng nhập. Nếu ALLOW_PERSONAL_EMAIL=false, đăng ký chỉ nhận tên miền trong STUDENT_EMAIL_DOMAINS."
           },
           "fullName": {
             "type": "string",
@@ -2136,7 +2136,7 @@
         }
       },
       "Unavailable": {
-        "description": "SMTP không gửi được, trường chưa cấu hình tên miền hoặc thiếu vai trò MEMBER.",
+        "description": "Không gửi được OTP hoặc thiếu cấu hình hệ thống. Khi chỉ cho phép email trường, có thể do trường chưa cấu hình tên miền.",
         "content": {
           "application/json": {
             "schema": {
