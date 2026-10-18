@@ -1,0 +1,7 @@
+# Only source code and the Maven build definition enter the build context.
+**
+!pom.xml
+!src/
+!src/**
+!Dockerfile
+!.dockerignore
