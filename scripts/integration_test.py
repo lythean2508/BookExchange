@@ -223,6 +223,8 @@ with log_path.open('w', encoding='utf-8') as log:
         request('DELETE',f'/items/{item_id}',token=token,expected=204)
         assert request('GET',f'/items/{item_id}',token=token)['status']=='HIDDEN'
         passed('Edits require reapproval, rejection reason enforced, owner can hide without deleting history')
+        from sprint6_checks import run as run_sprint6
+        run_sprint6(request,sql,passed,token,other,admin,png)
         request('POST','/me/change-password',dict(currentPassword=login['password'],newPassword='Changed123!'),token)
         request('GET','/me',token=token,expected=401)
         login['password']='Changed123!'

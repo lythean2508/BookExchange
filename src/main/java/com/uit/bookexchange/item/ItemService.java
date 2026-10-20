@@ -16,7 +16,8 @@ import com.uit.bookexchange.api.ApiException;
 public class ItemService {
     private final JdbcTemplate db;
     private final ImageStorage storage;
-    public ItemService(JdbcTemplate db, ImageStorage storage) { this.db=db; this.storage=storage; }
+    private final com.uit.bookexchange.exchange.TradeGuard tradeGuard;
+    public ItemService(JdbcTemplate db, ImageStorage storage,com.uit.bookexchange.exchange.TradeGuard tradeGuard) { this.db=db; this.storage=storage; this.tradeGuard=tradeGuard; }
     private static ApiException missing() { return new ApiException(HttpStatus.NOT_FOUND,"Không tìm thấy bài đăng hoặc ảnh."); }
     private static ApiException forbidden() { return new ApiException(HttpStatus.FORBIDDEN,"Bạn không sở hữu bài đăng này."); }
     private Map<String,Object> row(long id,boolean lock) {
@@ -29,6 +30,7 @@ public class ItemService {
         if (number(r,"user_id")!=user) throw forbidden();
         if (Set.of("RESERVED","COMPLETED").contains(r.get("status")))
             throw new ApiException(HttpStatus.CONFLICT,"Không sửa bài đang giao dịch hoặc đã hoàn tất.");
+        tradeGuard.cancelPending(id);
         return r;
     }
     private void validate(ItemRequest r,long user) {

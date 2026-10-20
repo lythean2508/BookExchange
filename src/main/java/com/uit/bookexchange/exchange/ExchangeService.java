@@ -1,0 +1,124 @@
+package com.uit.bookexchange.exchange;
+
+import static com.uit.bookexchange.api.SqlSupport.*;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.uit.bookexchange.api.*;
+import com.uit.bookexchange.realtime.RealtimeHub;
+import com.uit.bookexchange.exchange.ExchangeDtos.*;
+
+@Service
+public class ExchangeService {
+    private final JdbcTemplate db; private final TradeGuard guard;
+    private final WriteTransactions tx; private final RealtimeHub events;
+    public ExchangeService(JdbcTemplate db,TradeGuard guard,WriteTransactions tx,RealtimeHub events) {
+        this.db=db;this.guard=guard;this.tx=tx;this.events=events;
+    }
+    private static ApiException conflict(String message) { return new ApiException(HttpStatus.CONFLICT,message); }
+    private Map<String,Object> row(long request,boolean lock) {
+        var rows=db.queryForList("SELECT * FROM EXCHANGE_REQUESTS WHERE request_id=?"+(lock?" FOR UPDATE":""),request);
+        if(rows.isEmpty())throw new ApiException(HttpStatus.NOT_FOUND,"Không tìm thấy đề xuất.");
+        return rows.getFirst();
+    }
+    private void participant(Map<String,Object> r,long user) {
+        if(id(r,"sender_id")!=user && id(r,"receiver_id")!=user)
+            throw new ApiException(HttpStatus.NOT_FOUND,"Không tìm thấy đề xuất.");
+    }
+    private void terms(Map<String,Object> target,Map<String,Object> offered,long sender,BigDecimal amount) {
+        if(id(target,"user_id")==sender)throw ApiException.bad("Không thể gửi đề xuất cho bài của chính mình.");
+        guard.available(target); guard.active(sender); guard.active(id(target,"user_id"));
+        switch((String)target.get("trade_type")) {
+            case "GIVEAWAY" -> { if(offered!=null || amount.signum()!=0)throw ApiException.bad("Nhận đồ tặng không kèm đồ đối ứng hoặc tiền."); }
+            case "SALE" -> { if(offered!=null || amount.signum()<=0)throw ApiException.bad("Đề xuất mua cần giá lớn hơn 0 và không có đồ đối ứng."); }
+            case "EXCHANGE" -> {
+                if(offered==null || amount.signum()!=0)throw ApiException.bad("Đổi ngang cần món đồ đối ứng và tiền bằng 0.");
+                if(id(target,"item_id")==id(offered,"item_id"))throw ApiException.bad("Hai món đồ phải khác nhau.");
+                if(id(offered,"user_id")!=sender)throw new ApiException(HttpStatus.FORBIDDEN,"Món đồ đem đổi phải thuộc bạn.");
+                guard.available(offered);
+            }
+            default -> throw conflict("Loại giao dịch không hợp lệ.");
+        }
+    }
+    public Map<String,Object> create(long targetId,long sender,Create r) {
+        return tx.run(() -> {
+            var items=guard.lockItems(targetId,r.offeredItemId());
+            var target=items.get(targetId);var offered=r.offeredItemId()==null?null:items.get(r.offeredItemId());
+            BigDecimal amount=r.compensationAmount()!=null?r.compensationAmount():
+                ("SALE".equals(target.get("trade_type"))?(BigDecimal)target.get("price"):BigDecimal.ZERO);
+            terms(target,offered,sender,amount);
+            if(!db.queryForList("SELECT request_id FROM EXCHANGE_REQUESTS WHERE target_item_id=? AND sender_id=? AND status='PENDING' FOR UPDATE",targetId,sender).isEmpty())
+                throw conflict("Bạn đã có một đề xuất đang chờ cho bài này.");
+            long request=insert(db,"INSERT INTO EXCHANGE_REQUESTS(sender_id,receiver_id,target_item_id,offered_item_id,compensation_amount,meeting_location,meeting_time,note) VALUES(?,?,?,?,?,?,?,?)",
+                sender,id(target,"user_id"),targetId,r.offeredItemId(),amount,r.meetingLocation(),r.meetingTime()==null?null:Timestamp.from(r.meetingTime().toInstant()),r.note());
+            var result=detail(request,sender); emit(row(request,false),result); return result;
+        });
+    }
+    public Map<String,Object> decide(long request,long user,boolean accept) {
+        return tx.run(() -> {
+            var initial=row(request,false);participant(initial,user);
+            var items=guard.lockItems(id(initial,"target_item_id"),(Long)initial.get("offered_item_id"));
+            var r=row(request,true);participant(r,user);
+            if(id(r,"receiver_id")!=user)throw new ApiException(HttpStatus.FORBIDDEN,"Chỉ chủ bài nhận đề xuất được chấp nhận hoặc từ chối.");
+            if(!"PENDING".equals(r.get("status")))throw conflict("Đề xuất không còn đang chờ.");
+            if(accept) {
+                terms(items.get(id(r,"target_item_id")),r.get("offered_item_id")==null?null:items.get((Long)r.get("offered_item_id")),id(r,"sender_id"),(BigDecimal)r.get("compensation_amount"));
+                for(long item:items.keySet()) db.update("UPDATE ITEMS SET status='RESERVED' WHERE item_id=?",item);
+            }
+            db.update("UPDATE EXCHANGE_REQUESTS SET status=? WHERE request_id=?",accept?"ACCEPTED":"REJECTED",request);
+            if(accept)guard.cancelCompetitors(items.keySet(),request);
+            var result=detail(request,user);emit(r,result);return result;
+        });
+    }
+    public Map<String,Object> cancel(long request,long user) {
+        return tx.run(() -> {
+            var initial=row(request,false);participant(initial,user);
+            var items=guard.lockItems(id(initial,"target_item_id"),(Long)initial.get("offered_item_id"));
+            var r=row(request,true);participant(r,user);
+            String state=(String)r.get("status");
+            if("CANCELLED".equals(state))return detail(request,user);
+            if(!Set.of("PENDING","ACCEPTED").contains(state))throw conflict("Chỉ hủy khi đề xuất đang chờ hoặc chưa có bên nào xác nhận hoàn tất.");
+            if("ACCEPTED".equals(state)) {
+                for(var item:items.values()) {
+                    if(!"RESERVED".equals(item.get("status")))throw conflict("Trạng thái món đồ không khớp giao dịch.");
+                    long itemId=id(item,"item_id");
+                    if(!db.queryForList("SELECT request_id FROM EXCHANGE_REQUESTS WHERE request_id<>? AND status IN ('ACCEPTED','SENDER_CONFIRMED','RECEIVER_CONFIRMED') AND (target_item_id=? OR offered_item_id=?) FOR UPDATE",request,itemId,itemId).isEmpty())
+                        throw conflict("Món đồ đang gắn với giao dịch khác.");
+                }
+                for(long item:items.keySet())db.update("UPDATE ITEMS SET status='AVAILABLE' WHERE item_id=?",item);
+            }
+            db.update("UPDATE EXCHANGE_REQUESTS SET status='CANCELLED' WHERE request_id=?",request);
+            var result=detail(request,user);emit(r,result);return result;
+        });
+    }
+    private void emit(Map<String,Object> r,Map<String,Object> data) {
+        events.afterCommit(Set.of(id(r,"sender_id"),id(r,"receiver_id")),"EXCHANGE_UPDATED",data);
+    }
+    @Transactional(readOnly=true)
+    public Map<String,Object> detail(long request,long user) {
+        var r=row(request,false);participant(r,user);var result=new LinkedHashMap<String,Object>();
+        String[][] columns={{"requestId","request_id"},{"senderId","sender_id"},{"receiverId","receiver_id"},{"targetItemId","target_item_id"},{"offeredItemId","offered_item_id"},{"compensationAmount","compensation_amount"},{"meetingLocation","meeting_location"},{"meetingTime","meeting_time"},{"note","note"},{"status","status"},{"createdAt","created_at"},{"updatedAt","updated_at"},{"completedAt","completed_at"}};
+        for(var pair:columns)result.put(pair[0],time(r.get(pair[1])));
+        result.put("targetItem",itemSummary(id(r,"target_item_id")));
+        result.put("offeredItem",r.get("offered_item_id")==null?null:itemSummary((Long)r.get("offered_item_id")));
+        return result;
+    }
+    private Map<String,Object> itemSummary(long item) {
+        return db.queryForMap("SELECT item_id AS itemId,user_id AS ownerId,title,trade_type AS tradeType,status,price FROM ITEMS WHERE item_id=?",item);
+    }
+    @Transactional(readOnly=true)
+    public Map<String,Object> list(long user,Direction direction,Status status,int page,int size) {
+        page(page,size);var args=new ArrayList<Object>();
+        String where=switch(direction) {case SENT -> "sender_id=?";case RECEIVED -> "receiver_id=?";case ALL -> "(sender_id=? OR receiver_id=?)";};
+        args.add(user);if(direction==Direction.ALL)args.add(user);
+        if(status!=null){where+=" AND status=?";args.add(status.name());}
+        long count=db.queryForObject("SELECT COUNT(*) FROM EXCHANGE_REQUESTS WHERE "+where,Long.class,args.toArray());
+        args.add(size);args.add((long)page*size);
+        var ids=db.queryForList("SELECT request_id FROM EXCHANGE_REQUESTS WHERE "+where+" ORDER BY created_at DESC,request_id DESC LIMIT ? OFFSET ?",Long.class,args.toArray());
+        return Map.of("content",ids.stream().map(key->detail(key,user)).toList(),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
+    }
+}

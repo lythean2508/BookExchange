@@ -51,6 +51,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/verify-email","/api/v1/auth/resend-verification","/api/v1/auth/forgot-password","/api/v1/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/health").permitAll()
+                .requestMatchers(HttpMethod.GET,"/ws/chat").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/items","/api/v1/items/**","/api/v1/item-catalog").permitAll()
                 .requestMatchers(HttpMethod.GET,"/docs/index.html","/docs/openapi.json","/docs/local-defaults").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

@@ -16,6 +16,9 @@ public class SchemaCheck {
             db.queryForList("SELECT campus_id,university_id FROM CAMPUSES WHERE 1=0");
             db.queryForList("SELECT email,otp_type,otp_code,expire_at,created_at FROM ACCOUNT_TOKENS WHERE 1=0");
             db.queryForList("SELECT reviewee_id FROM REVIEWS WHERE 1=0");
+            db.queryForList("SELECT request_id,sender_id,receiver_id,target_item_id,offered_item_id,compensation_amount,meeting_location,meeting_time,note,status,created_at,updated_at,completed_at FROM EXCHANGE_REQUESTS WHERE 1=0");
+            db.queryForList("SELECT conversation_id,item_id,user_one_id,user_two_id,last_message_at FROM CONVERSATIONS WHERE 1=0");
+            db.queryForList("SELECT message_id,conversation_id,sender_id,content,message_type,is_read,created_at FROM MESSAGES WHERE 1=0");
             db.queryForList("SELECT item_id,user_id,title,description,trade_type,price,item_condition,status,approved_by FROM ITEMS WHERE 1=0");
             db.queryForList("SELECT image_id,item_id,image_url,image_position,is_thumbnail,thumbnail_item_id FROM ITEM_IMAGES WHERE 1=0");
             if (db.queryForObject("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND LOWER(table_name)='items' AND index_type='FULLTEXT' AND index_name='ft_items_content'",Long.class)!=2)

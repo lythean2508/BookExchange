@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "BookExchange — API Sprint 4 & 5",
-    "version": "1.1.0",
-    "description": "Tài liệu API hiện có của Lý Thế An — Đồ án 1 UIT. Backend Spring Boot, MySQL. Luồng thử: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize → hồ sơ/đổi mật khẩu. Chỉ mô tả endpoint đã triển khai; chưa có API quản trị nghiệp vụ. Trường chuỗi bắt buộc không được chỉ chứa khoảng trắng. Email/tên miền/ID minh họa cần thay bằng cấu hình thực. Lỗi hạ tầng ngoài các trường hợp liệt kê có thể trả 5xx.\nSprint 5: bài đăng, ảnh JPEG/PNG tối đa 6 ảnh/bài, FULLTEXT và bộ lọc. Bài mới/sửa/đổi ảnh cần ADMIN duyệt trước khi công khai.",
+    "title": "BookExchange — API Sprint 4, 5 & 6",
+    "version": "1.2.0",
+    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot + MySQL. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST. Xác nhận hoàn tất hai phía, đánh giá và báo cáo thuộc Sprint 7, chưa có endpoint.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.",
     "contact": {
       "name": "Lý Thế An"
     }
@@ -35,6 +35,12 @@
     },
     {
       "name": "Danh mục đăng bài"
+    },
+    {
+      "name": "Đề xuất trao đổi"
+    },
+    {
+      "name": "Hội thoại và tin nhắn"
     }
   ],
   "security": [
@@ -1374,6 +1380,1065 @@
         "security": [],
         "parameters": []
       }
+    },
+    "/api/v1/items/{itemId}/exchange-requests": {
+      "post": {
+        "tags": [
+          "Đề xuất trao đổi"
+        ],
+        "operationId": "createExchange",
+        "summary": "Gửi đề xuất nhận/đổi/mua đồ",
+        "description": "JWT xác định người gửi, chủ bài là người nhận. Bài phải AVAILABLE; không tự giao dịch. EXCHANGE cần đồ đối ứng khả dụng thuộc mình; không bắt buộc bài đối ứng cũng có tradeType EXCHANGE. Mỗi người chỉ một PENDING cho cùng bài. Người ngoài không đọc được đề xuất.",
+        "responses": {
+          "201": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeCreate"
+              },
+              "examples": {
+                "doiDo": {
+                  "value": {
+                    "offeredItemId": 2,
+                    "compensationAmount": 0,
+                    "note": "Mình muốn đổi sách này."
+                  }
+                },
+                "nhanTang": {
+                  "value": {
+                    "compensationAmount": 0
+                  }
+                },
+                "muaThuongLuong": {
+                  "value": {
+                    "compensationAmount": 40000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/exchange-requests": {
+      "get": {
+        "tags": [
+          "Đề xuất trao đổi"
+        ],
+        "operationId": "myExchanges",
+        "summary": "Danh sách đề xuất của tôi",
+        "description": "Chỉ đề xuất do mình gửi hoặc nhận; mới nhất trước.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "SENT",
+                "RECEIVED"
+              ],
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "SENDER_CONFIRMED",
+                "RECEIVER_CONFIRMED",
+                "REJECTED",
+                "CANCELLED",
+                "COMPLETED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/exchange-requests/{requestId}": {
+      "get": {
+        "tags": [
+          "Đề xuất trao đổi"
+        ],
+        "operationId": "exchangeDetail",
+        "summary": "Chi tiết đề xuất",
+        "description": "Chỉ hai người tham gia. Người ngoài nhận 404.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/exchange-requests/{requestId}/decision": {
+      "put": {
+        "tags": [
+          "Đề xuất trao đổi"
+        ],
+        "operationId": "decideExchange",
+        "summary": "Chấp nhận hoặc từ chối đề xuất",
+        "description": "Chỉ người nhận, chỉ PENDING. accept=true: khóa hàng theo thứ tự ID, kiểm tra lại hai món, chuyển RESERVED và hủy các đề xuất PENDING cạnh tranh liên quan cả hai món trong cùng transaction. accept=false: REJECTED. Chấp nhận chưa phải hoàn tất trao đổi.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeDecision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exchange-requests/{requestId}/cancellation": {
+      "put": {
+        "tags": [
+          "Đề xuất trao đổi"
+        ],
+        "operationId": "cancelExchange",
+        "summary": "Hủy đề xuất",
+        "description": "Một trong hai người hủy PENDING/ACCEPTED. Hủy ACCEPTED giải phóng hai món về AVAILABLE; không phục hồi đề xuất cạnh tranh đã hủy. Hủy lại CANCELLED trả 200; các trạng thái khác trả 409.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/conversations": {
+      "post": {
+        "tags": [
+          "Hội thoại và tin nhắn"
+        ],
+        "operationId": "createConversation",
+        "summary": "Mở hoặc lấy lại hội thoại theo bài",
+        "description": "Một bên phải là chủ bài. Hội thoại mới cần bài AVAILABLE, hoặc RESERVED cho giao dịch đang tham gia. Cặp người được chuẩn hóa ID tăng dần; một bài + cặp người chỉ có một hội thoại. 201 khi tạo, 200 nếu đã tồn tại.",
+        "responses": {
+          "201": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Hội thoại đã tồn tại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/conversations": {
+      "get": {
+        "tags": [
+          "Hội thoại và tin nhắn"
+        ],
+        "operationId": "myConversations",
+        "summary": "Hộp thư của tôi",
+        "description": "Chỉ hội thoại mình tham gia, gần có tin nhất trước; kèm số tin chưa đọc.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/conversations/{conversationId}": {
+      "get": {
+        "tags": [
+          "Hội thoại và tin nhắn"
+        ],
+        "operationId": "conversationDetail",
+        "summary": "Chi tiết hội thoại",
+        "description": "Chỉ hai thành viên, không lộ email/mật khẩu của đối phương.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/conversations/{conversationId}/messages": {
+      "get": {
+        "tags": [
+          "Hội thoại và tin nhắn"
+        ],
+        "operationId": "conversationMessages",
+        "summary": "Lịch sử tin nhắn theo con trỏ",
+        "description": "ID tăng dần. afterId=0 lấy từ đầu; dùng nextAfterId đến khi hasMore=false, lưu ID cuối để tải bù sau mất kết nối. Chỉ người tham gia.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessagePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "afterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Hội thoại và tin nhắn"
+        ],
+        "operationId": "sendChatMessage",
+        "summary": "Gửi tin nhắn riêng",
+        "description": "Người gửi lấy từ JWT, không nhận senderId từ client. Hai tài khoản phải ACTIVE. Lưu MySQL trước rồi phát MESSAGE_CREATED qua WebSocket cho hai người; frontend chống trùng bằng messageId. Hỗ trợ TEXT và IMAGE là URL HTTPS, chưa có upload file ảnh chat.",
+        "responses": {
+          "201": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatMessageCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversationId}/read-receipt": {
+      "put": {
+        "tags": [
+          "Hội thoại và tin nhắn"
+        ],
+        "operationId": "readConversation",
+        "summary": "Đánh dấu đã đọc",
+        "description": "Chỉ đánh dấu tin của người kia đến throughMessageId trong hội thoại; trả 204 không có body; phát MESSAGES_READ sau commit.",
+        "responses": {
+          "204": {
+            "description": "Thành công."
+          },
+          "400": {
+            "description": "Dữ liệu hoặc tham số không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT thiếu/hết hạn, tài khoản khóa hoặc token đã bị thu hồi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hoặc không phải thành viên của tài nguyên riêng tư.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không cho phép, trùng đề xuất hoặc tranh chấp dữ liệu; tải lại và kiểm tra trước khi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadReceipt"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2090,6 +3155,433 @@
               "type": "object",
               "additionalProperties": true
             }
+          }
+        }
+      },
+      "ExchangeCreate": {
+        "type": "object",
+        "properties": {
+          "offeredItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true,
+            "description": "EXCHANGE: ID món khả dụng thuộc người gửi. GIVEAWAY/SALE: null."
+          },
+          "compensationAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999,
+            "description": "Đơn vị VND. GIVEAWAY/EXCHANGE bằng 0. SALE > 0, cho phép thương lượng; bỏ trống dùng giá bài."
+          },
+          "meetingLocation": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true
+          },
+          "meetingTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Thời điểm tương lai, có múi giờ, ví dụ 2026-11-01T14:00:00+07:00."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          }
+        }
+      },
+      "ExchangeDecision": {
+        "type": "object",
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "accept"
+        ]
+      },
+      "ExchangeItem": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "ownerId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "tradeType": {
+            "type": "string",
+            "enum": [
+              "GIVEAWAY",
+              "EXCHANGE",
+              "SALE"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "nullable": true
+          }
+        }
+      },
+      "ExchangeRequest": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "senderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "receiverId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "targetItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "offeredItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "compensationAmount": {
+            "type": "number"
+          },
+          "meetingLocation": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true
+          },
+          "meetingTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "SENDER_CONFIRMED",
+              "RECEIVER_CONFIRMED",
+              "REJECTED",
+              "CANCELLED",
+              "COMPLETED"
+            ],
+            "description": "Sprint 6 sinh PENDING/ACCEPTED/REJECTED/CANCELLED; các trạng thái xác nhận/hoàn tất dành Sprint 7."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "targetItem": {
+            "$ref": "#/components/schemas/ExchangeItem"
+          },
+          "offeredItem": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "ownerId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "tradeType": {
+                "type": "string",
+                "enum": [
+                  "GIVEAWAY",
+                  "EXCHANGE",
+                  "SALE"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "price": {
+                "type": "number",
+                "nullable": true
+              }
+            },
+            "nullable": true
+          }
+        }
+      },
+      "ConversationCreate": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "otherUserId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "itemId",
+          "otherUserId"
+        ]
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "userOneId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "userTwoId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "otherUser": {
+            "type": "object",
+            "properties": {
+              "userId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "fullName": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "avatar": {
+                "type": "string",
+                "maxLength": 500,
+                "nullable": true
+              }
+            }
+          },
+          "item": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ChatMessageCreate": {
+        "type": "object",
+        "properties": {
+          "messageType": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "IMAGE"
+            ],
+            "example": "TEXT"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "example": "Chào bạn, sách này còn không?",
+            "description": "TEXT: không chỉ khoảng trắng, tối đa 5000 ký tự trước trim. IMAGE: URL HTTPS tối đa 1000 ký tự, có host, không có userinfo/fragment. Backend không tải URL và chưa có upload ảnh chat."
+          }
+        },
+        "required": [
+          "messageType",
+          "content"
+        ]
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "conversationId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "senderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "messageType": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "IMAGE"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReadReceipt": {
+        "type": "object",
+        "properties": {
+          "throughMessageId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "ID tin có thật trong hội thoại. Chỉ đánh dấu tin của người kia đến ID này."
+          }
+        },
+        "required": [
+          "throughMessageId"
+        ]
+      },
+      "ChatMessagePage": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextAfterId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ExchangePage": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExchangeRequest"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ConversationPage": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

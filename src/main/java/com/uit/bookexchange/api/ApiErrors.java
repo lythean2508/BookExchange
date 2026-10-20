@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.*;
 
 @RestControllerAdvice
 public class ApiErrors {
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    ResponseEntity<?> locked() {return ResponseEntity.status(409).body(Map.of("message","Dữ liệu đang được xử lý đồng thời. Vui lòng thử lại."));}
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     ResponseEntity<?> tooLarge() { return ResponseEntity.status(413).body(Map.of("message","Tối đa 5 MB/ảnh và 32 MB/request.")); }
     @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,

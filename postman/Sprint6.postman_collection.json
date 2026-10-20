@@ -1,0 +1,445 @@
+{
+  "info": {
+    "name": "BookExchange — Sprint 6 (Lý Thế An)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "REST Sprint 6. Hai MEMBER ACTIVE, hai bài đã được ADMIN duyệt AVAILABLE. accessToken là người gửi; receiverToken là chủ bài. Chạy từng request theo nhánh nghiệp vụ, không chạy toàn bộ collection tuần tự vì chấp nhận/từ chối/hủy là các lựa chọn. WebSocket theo SPRINT6.md."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "receiverToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "itemId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "offeredItemId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "requestId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "otherUserId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "conversationId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "messageId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Đề xuất trao đổi",
+      "item": [
+        {
+          "name": "01. Gửi đề xuất đổi đồ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/items/{{itemId}}/exchange-requests",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"offeredItemId\": {{offeredItemId}},\n  \"compensationAmount\": 0,\n  \"note\": \"Đề xuất đổi sách\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));",
+                  "if ([200,201].includes(pm.response.code)) pm.collectionVariables.set(\"requestId\", pm.response.json().requestId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Đề xuất đã gửi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/exchange-requests?direction=SENT&page=0&size=20",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Xem chi tiết",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/exchange-requests/{{requestId}}",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Chủ bài chấp nhận",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/exchange-requests/{{requestId}}/decision",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{receiverToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accept\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thay thế 04: Chủ bài từ chối",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/exchange-requests/{{requestId}}/decision",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{receiverToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accept\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Hủy và giải phóng món",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/exchange-requests/{{requestId}}/cancellation",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hội thoại và tin nhắn",
+      "item": [
+        {
+          "name": "01. Mở hội thoại",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/conversations",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itemId\": {{itemId}},\n  \"otherUserId\": {{otherUserId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));",
+                  "if ([200,201].includes(pm.response.code)) pm.collectionVariables.set(\"conversationId\", pm.response.json().conversationId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Hộp thư",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/conversations?page=0&size=20",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Chi tiết hội thoại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/conversations/{{conversationId}}",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Gửi tin TEXT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/conversations/{{conversationId}}/messages",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageType\": \"TEXT\",\n  \"content\": \"Chào bạn, mình hẹn trao đổi tại thư viện nhé.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));",
+                  "if ([200,201].includes(pm.response.code)) pm.collectionVariables.set(\"messageId\", pm.response.json().messageId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Lấy lịch sử",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/conversations/{{conversationId}}/messages?afterId=0&size=20",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Người nhận đánh dấu đã đọc",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/conversations/{{conversationId}}/read-receipt",
+            "description": "Thay ID minh họa và JWT bằng dữ liệu thật. Không chia sẻ token hoặc mật khẩu.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{receiverToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"throughMessageId\": {{messageId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP thành công\", () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
