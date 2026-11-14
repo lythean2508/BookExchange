@@ -26,4 +26,8 @@ public class ExchangeController {
     public Object decide(@PathVariable long requestId,@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Decision r) {return service.decide(requestId,Long.parseLong(jwt.getSubject()),r.accept());}
     @PutMapping("/api/v1/exchange-requests/{requestId}/cancellation")
     public Object cancel(@PathVariable long requestId,@AuthenticationPrincipal Jwt jwt) {return service.cancel(requestId,Long.parseLong(jwt.getSubject()));}
+    @PutMapping("/api/v1/exchange-requests/{requestId}/completion")
+    public Object confirmCompletion(@PathVariable long requestId,@AuthenticationPrincipal Jwt jwt) {
+        return service.confirmCompletion(requestId,Long.parseLong(jwt.getSubject()));
+    }
 }

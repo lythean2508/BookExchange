@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "BookExchange — API Sprint 4, 5 & 6",
-    "version": "1.2.0",
-    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot + MySQL. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST. Xác nhận hoàn tất hai phía, đánh giá và báo cáo thuộc Sprint 7, chưa có endpoint.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.",
+    "title": "BookExchange — API Sprint 4 đến 7",
+    "version": "1.3.0",
+    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot + MySQL. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.",
     "contact": {
       "name": "Lý Thế An"
     }
@@ -41,6 +41,15 @@
     },
     {
       "name": "Hội thoại và tin nhắn"
+    },
+    {
+      "name": "Đánh giá và uy tín"
+    },
+    {
+      "name": "Báo cáo vi phạm"
+    },
+    {
+      "name": "Quản trị Sprint 7"
     }
   ],
   "security": [
@@ -433,7 +442,7 @@
         ],
         "operationId": "getReputation",
         "summary": "Xem uy tín cơ bản",
-        "description": "Đọc USERS.trust_score và đếm REVIEWS theo reviewee_id. Chưa tính lại điểm hoặc tạo đánh giá trong Sprint 4.",
+        "description": "Điểm uy tín là trung bình số sao nhận được, làm tròn 2 chữ số. Tài khoản chưa có đánh giá có điểm 0.00.",
         "responses": {
           "200": {
             "description": "Thành công.",
@@ -2439,6 +2448,699 @@
           }
         }
       }
+    },
+    "/api/v1/exchange-requests/{requestId}/completion": {
+      "put": {
+        "tags": [
+          "Đề xuất trao đổi"
+        ],
+        "summary": "Xác nhận giao dịch hoàn tất",
+        "description": "Gọi bằng JWT của từng bên, không có body. Một bên xác nhận giữ món ở RESERVED. Bên còn lại xác nhận chuyển giao dịch và các món sang COMPLETED. Gọi lại không đổi trạng thái.",
+        "operationId": "confirmExchangeCompletion",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên hoặc không có quyền xem tài nguyên riêng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không phù hợp hoặc dữ liệu trùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "description": "ID đề xuất.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/exchange-requests/{requestId}/reviews": {
+      "post": {
+        "tags": [
+          "Đánh giá và uy tín"
+        ],
+        "summary": "Đánh giá đối tác sau giao dịch",
+        "description": "Chỉ hai người tham gia được đánh giá khi giao dịch COMPLETED. Mỗi người gửi tối đa một đánh giá cho mỗi giao dịch. Backend tự xác định người nhận.",
+        "operationId": "createExchangeReview",
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên hoặc không có quyền xem tài nguyên riêng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không phù hợp hoặc dữ liệu trùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "description": "ID đề xuất.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReview"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{userId}/reviews": {
+      "get": {
+        "tags": [
+          "Đánh giá và uy tín"
+        ],
+        "summary": "Xem đánh giá của người dùng",
+        "description": "Trả điểm uy tín và danh sách đánh giá đã nhận, mới nhất trước. Cần đăng nhập.",
+        "operationId": "listReceivedReviews",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedReviews"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên hoặc không có quyền xem tài nguyên riêng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "ID người nhận đánh giá.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "example": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Số trang bắt đầu từ 0.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Số mục mỗi trang.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 50
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/reports": {
+      "post": {
+        "tags": [
+          "Báo cáo vi phạm"
+        ],
+        "summary": "Báo cáo bài đăng hoặc người dùng",
+        "description": "Chỉ báo cáo bài công khai, bài trong giao dịch mình tham gia hoặc tài khoản ACTIVE. Không báo cáo chính mình, bài của mình hoặc gửi trùng báo cáo đang xử lý.",
+        "operationId": "createReport",
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên hoặc không có quyền xem tài nguyên riêng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không phù hợp hoặc dữ liệu trùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReport"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/reports": {
+      "get": {
+        "tags": [
+          "Báo cáo vi phạm"
+        ],
+        "summary": "Xem báo cáo của tôi",
+        "description": "Chỉ trả các báo cáo do tài khoản đang đăng nhập gửi.",
+        "operationId": "listMyReports",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Lọc theo trạng thái báo cáo.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "IN_REVIEW",
+                "RESOLVED",
+                "DISMISSED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Số trang bắt đầu từ 0.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Số mục mỗi trang.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 50
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/reports": {
+      "get": {
+        "tags": [
+          "Quản trị Sprint 7"
+        ],
+        "summary": "Xem hàng đợi báo cáo",
+        "description": "Cần ADMIN. Lọc theo loại đối tượng và trạng thái, phân trang theo báo cáo mới nhất.",
+        "operationId": "listAdminReports",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cần quyền ADMIN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "targetType",
+            "in": "query",
+            "required": false,
+            "description": "Lọc báo cáo bài đăng hoặc người dùng.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ITEM",
+                "USER"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Lọc theo trạng thái báo cáo.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "IN_REVIEW",
+                "RESOLVED",
+                "DISMISSED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Số trang bắt đầu từ 0.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Số mục mỗi trang.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 50
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/reports/{reportId}/moderation": {
+      "put": {
+        "tags": [
+          "Quản trị Sprint 7"
+        ],
+        "summary": "Xử lý báo cáo",
+        "description": "Cần ADMIN. RESOLVED và DISMISSED yêu cầu adminNote khác rỗng. Các trạng thái kết thúc không thể sửa.",
+        "operationId": "moderateReport",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cần quyền ADMIN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên hoặc không có quyền xem tài nguyên riêng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái không phù hợp hoặc dữ liệu trùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "description": "ID báo cáo.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerateReport"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/dashboard": {
+      "get": {
+        "tags": [
+          "Quản trị Sprint 7"
+        ],
+        "summary": "Thống kê dashboard",
+        "description": "Cần ADMIN. Lọc bài mới, đề xuất và xếp hạng môn học theo createdAt trong khoảng [from, to). Tỷ lệ phần trăm = COMPLETED / tổng đề xuất trong cùng khoảng (0 nếu không có đề xuất). Bài chờ duyệt và báo cáo chưa đóng đếm theo hiện trạng.",
+        "operationId": "getAdminDashboard",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số hoặc nội dung không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cần quyền ADMIN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "description": "Số ngày gần nhất.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30
+            }
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "description": "Số môn học tối đa.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 10
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3296,7 +3998,7 @@
               "CANCELLED",
               "COMPLETED"
             ],
-            "description": "Sprint 6 sinh PENDING/ACCEPTED/REJECTED/CANCELLED; các trạng thái xác nhận/hoàn tất dành Sprint 7."
+            "description": "Chủ bài chấp nhận: ACCEPTED. Một bên xác nhận hoàn tất: SENDER_CONFIRMED hoặc RECEIVER_CONFIRMED. Cả hai bên xác nhận: COMPLETED."
           },
           "createdAt": {
             "type": "string",
@@ -3582,6 +4284,427 @@
           "totalPages": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "CreateReview": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true,
+            "example": "Trao đổi đúng hẹn."
+          }
+        },
+        "required": [
+          "rating"
+        ]
+      },
+      "CreatedReview": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "requestId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "reviewerId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "revieweeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true,
+            "example": "Trao đổi đúng hẹn."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReceivedReviews": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reviewId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "example": 1
+                },
+                "reviewerName": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5,
+                  "example": 5
+                },
+                "comment": {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "nullable": true,
+                  "example": "Trao đổi đúng hẹn."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "trustScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5,
+            "example": 4.33
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateReport": {
+        "type": "object",
+        "properties": {
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "ITEM",
+              "USER"
+            ]
+          },
+          "targetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SPAM",
+              "FRAUD",
+              "NO_SHOW",
+              "COPYRIGHT",
+              "INAPPROPRIATE",
+              "OTHER"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "example": "Bài đăng lặp lại nội dung quảng cáo."
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId",
+          "reason",
+          "description"
+        ]
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "ITEM",
+              "USER"
+            ]
+          },
+          "targetId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SPAM",
+              "FRAUD",
+              "NO_SHOW",
+              "COPYRIGHT",
+              "INAPPROPRIATE",
+              "OTHER"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "IN_REVIEW",
+              "RESOLVED",
+              "DISMISSED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminReport": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Report"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "reporterId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "example": 1
+              },
+              "resolvedBy": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "example": 1,
+                "nullable": true
+              },
+              "adminNote": {
+                "type": "string",
+                "nullable": true
+              },
+              "targetLabel": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          }
+        ]
+      },
+      "ReportPage": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Report"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "AdminReportPage": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminReport"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ModerateReport": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_REVIEW",
+              "RESOLVED",
+              "DISMISSED"
+            ]
+          },
+          "adminNote": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true,
+            "example": "Đã kiểm tra nội dung."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "AdminDashboard": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "pendingItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "openReports": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reportedItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "exchangeRequests": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "completedExchanges": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "exchangeSuccessRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "topSubjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subjectId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "example": 1
+                },
+                "universityId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "example": 1
+                },
+                "subjectCode": {
+                  "type": "string"
+                },
+                "subjectName": {
+                  "type": "string"
+                },
+                "itemCount": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                }
+              }
+            }
           }
         }
       }

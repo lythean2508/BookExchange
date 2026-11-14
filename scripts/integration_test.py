@@ -225,6 +225,8 @@ with log_path.open('w', encoding='utf-8') as log:
         passed('Edits require reapproval, rejection reason enforced, owner can hide without deleting history')
         from sprint6_checks import run as run_sprint6
         run_sprint6(request,sql,passed,token,other,admin,png)
+        from sprint7_checks import run as run_sprint7
+        run_sprint7(request,sql,passed,token,other,admin)
         request('POST','/me/change-password',dict(currentPassword=login['password'],newPassword='Changed123!'),token)
         request('GET','/me',token=token,expected=401)
         login['password']='Changed123!'

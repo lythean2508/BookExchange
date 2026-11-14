@@ -20,12 +20,12 @@ public class ExchangeService {
         this.db=db;this.guard=guard;this.tx=tx;this.events=events;
     }
     private static ApiException conflict(String message) { return new ApiException(HttpStatus.CONFLICT,message); }
-    private Map<String,Object> row(long request,boolean lock) {
+    Map<String,Object> row(long request,boolean lock) {
         var rows=db.queryForList("SELECT * FROM EXCHANGE_REQUESTS WHERE request_id=?"+(lock?" FOR UPDATE":""),request);
         if(rows.isEmpty())throw new ApiException(HttpStatus.NOT_FOUND,"Không tìm thấy đề xuất.");
         return rows.getFirst();
     }
-    private void participant(Map<String,Object> r,long user) {
+    void participant(Map<String,Object> r,long user) {
         if(id(r,"sender_id")!=user && id(r,"receiver_id")!=user)
             throw new ApiException(HttpStatus.NOT_FOUND,"Không tìm thấy đề xuất.");
     }
@@ -95,6 +95,34 @@ public class ExchangeService {
             var result=detail(request,user);emit(r,result);return result;
         });
     }
+    public Map<String,Object> confirmCompletion(long request,long user) {
+        return tx.run(() -> {
+            var initial=row(request,false);participant(initial,user);
+            // Match the lock order used by decision, cancellation and item changes.
+            var items=guard.lockItems(id(initial,"target_item_id"),(Long)initial.get("offered_item_id"));
+            var exchange=row(request,true);participant(exchange,user);
+            String state=(String)exchange.get("status");
+            String ownConfirmation=id(exchange,"sender_id")==user?"SENDER_CONFIRMED":"RECEIVER_CONFIRMED";
+            if ("COMPLETED".equals(state) || ownConfirmation.equals(state)) return detail(request,user);
+            if (!Set.of("ACCEPTED","SENDER_CONFIRMED","RECEIVER_CONFIRMED").contains(state))
+                throw conflict("Chỉ xác nhận hoàn tất đề xuất đã được chấp nhận.");
+            for (var item:items.values()) {
+                long itemId=id(item,"item_id");
+                long owner=id(exchange,itemId==id(exchange,"target_item_id")?"receiver_id":"sender_id");
+                if (!"RESERVED".equals(item.get("status")) || id(item,"user_id")!=owner)
+                    throw conflict("Trạng thái món đồ không khớp giao dịch.");
+            }
+            if ("ACCEPTED".equals(state)) {
+                db.update("UPDATE EXCHANGE_REQUESTS SET status=? WHERE request_id=?",ownConfirmation,request);
+            } else {
+                for (long itemId:items.keySet())
+                    db.update("UPDATE ITEMS SET status='COMPLETED' WHERE item_id=?",itemId);
+                db.update("UPDATE EXCHANGE_REQUESTS SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP WHERE request_id=?",request);
+            }
+            var result=detail(request,user);emit(exchange,result);return result;
+        });
+    }
+
     private void emit(Map<String,Object> r,Map<String,Object> data) {
         events.afterCommit(Set.of(id(r,"sender_id"),id(r,"receiver_id")),"EXCHANGE_UPDATED",data);
     }

@@ -15,7 +15,8 @@ public class SchemaCheck {
             db.queryForList("SELECT university_id FROM UNIVERSITIES WHERE 1=0");
             db.queryForList("SELECT campus_id,university_id FROM CAMPUSES WHERE 1=0");
             db.queryForList("SELECT email,otp_type,otp_code,expire_at,created_at FROM ACCOUNT_TOKENS WHERE 1=0");
-            db.queryForList("SELECT reviewee_id FROM REVIEWS WHERE 1=0");
+            db.queryForList("SELECT review_id,request_id,reviewer_id,reviewee_id,rating,comment,created_at FROM REVIEWS WHERE 1=0");
+            db.queryForList("SELECT report_id,reporter_id,target_type,target_id,reason,description,status,resolved_by,admin_note,created_at,updated_at FROM REPORTS WHERE 1=0");
             db.queryForList("SELECT request_id,sender_id,receiver_id,target_item_id,offered_item_id,compensation_amount,meeting_location,meeting_time,note,status,created_at,updated_at,completed_at FROM EXCHANGE_REQUESTS WHERE 1=0");
             db.queryForList("SELECT conversation_id,item_id,user_one_id,user_two_id,last_message_at FROM CONVERSATIONS WHERE 1=0");
             db.queryForList("SELECT message_id,conversation_id,sender_id,content,message_type,is_read,created_at FROM MESSAGES WHERE 1=0");

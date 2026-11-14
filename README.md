@@ -1,6 +1,6 @@
 # BookExchange — Sprint 3, 4, 5 & 6 (Lý Thế An)
 
-Sprint 6 bổ sung đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món và chat riêng hai người qua REST + WebSocket. Xem [hướng dẫn Sprint 6 và tích hợp frontend](SPRINT6.md). Xác nhận hoàn tất hai phía và đánh giá thuộc Sprint 7. Swagger gồm 35 operation; OpenAPI và Postman được cập nhật cùng mã nguồn.
+Sprint 7 bổ sung xác nhận giao dịch từ hai phía, đánh giá và điểm uy tín, báo cáo vi phạm và thống kê quản trị. Xem [hướng dẫn Sprint 7 và hợp đồng API cho frontend](SPRINT7.md). Đề xuất trao đổi và chat qua REST + WebSocket được mô tả trong [hướng dẫn Sprint 6](SPRINT6.md).
 
 Sprint 5 đã bổ sung bài đăng, tối đa 6 ảnh/bài và FULLTEXT. Xem [hướng dẫn Sprint 5](SPRINT5.md). Schema khởi tạo mới: `database/schema.sql`; không chạy lại trên database đang dùng.
 
@@ -65,7 +65,7 @@ Server mặc định: `http://localhost:8080`. Frontend được CORS cho phép:
 Sau khi cấu hình môi trường và chạy backend, mở **http://localhost:8080/docs/index.html**.
 
 - Đặc tả OpenAPI 3.0.3: `src/main/resources/static/docs/openapi.json`, phục vụ tại `/docs/openapi.json`. Có thể import file JSON vào Postman hoặc Swagger Editor.
-- Tài liệu gồm 11 API Sprint 4, request/response, validation, lỗi nghiệp vụ và Bearer JWT. Đây là đặc tả tĩnh được đối chiếu với controller/DTO hiện tại; khi sửa API cần cập nhật file này.
+- Tài liệu mô tả request/response, validation, lỗi nghiệp vụ và Bearer JWT cho các API Sprint 4 đến 7. Đây là đặc tả tĩnh được đối chiếu với controller và DTO hiện tại.
 - Chạy Login, sao chép `accessToken`, bấm **Authorize**, dán token không có tiền tố `Bearer`. Sau đổi/reset mật khẩu cần Login và Authorize lại.
 - **Try it out → Execute** gọi API thật trên backend đang phục vụ tài liệu. Điền email, ID trường/campus và OTP thật; ví dụ trong tài liệu không phải dữ liệu được tạo sẵn.
 - Trang tài liệu và file JSON công khai; quyền truy cập các API nghiệp vụ giữ nguyên. UI tải JavaScript/CSS từ CDN nên cần Internet. Token không lưu qua lần tải lại trang; tắt dịch vụ validator trực tuyến.
@@ -131,7 +131,7 @@ Lỗi nghiệp vụ trả JSON `message`; lỗi validation có thêm `errors` g�
 - **Nhập sai OTP một lần sẽ vô hiệu hóa mã đó.** Cần yêu cầu mã mới sau khoảng chờ; đây là cách giới hạn dò mã với schema hiện có, không cần thêm cột số lần thử. Mã sai được thay bằng digest ngẫu nhiên và giữ hàng để không vượt khoảng chờ gửi lại.
 - Xác minh/reset dùng transaction và khóa hàng để tránh dùng OTP hai lần. Lỗi gửi thư làm rollback dữ liệu của request.
 - JWT có issuer, thời hạn và dấu kiểm tra theo hash mật khẩu. Mỗi request kiểm tra tài khoản còn ACTIVE, vai trò còn đúng và mật khẩu chưa đổi; đổi/reset mật khẩu vô hiệu hóa token cũ.
-- Điểm uy tín ban đầu `0.00`, trả giá trị `USERS.trust_score` và số đánh giá từ REVIEWS. Công thức tính điểm sau giao dịch thuộc sprint 7; chưa triển khai việc tạo đánh giá hoặc tính lại điểm.
+- Điểm uy tín ban đầu `0.00`. Sau mỗi đánh giá hợp lệ, Sprint 7 cập nhật `USERS.trust_score` bằng trung bình số sao nhận được, làm tròn hai chữ số thập phân. API hồ sơ trả điểm và số đánh giá.
 - Trường và mã sinh viên không đổi qua API hồ sơ; campus phải thuộc trường hiện tại. API không trả hash mật khẩu/OTP.
 
 ## Kiểm thử

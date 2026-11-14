@@ -84,7 +84,7 @@ stateDiagram-v2
 - Hủy `ACCEPTED` giải phóng món về `AVAILABLE`; không tự mở lại các đề xuất cạnh tranh đã bị hủy. Hủy lại `CANCELLED` là an toàn, trả `200`.
 - Sửa nội dung, ẩn bài, thêm/xóa ảnh hoặc đổi ảnh bìa sẽ hủy đề xuất chờ liên quan để tránh duyệt nội dung cũ. Nếu thao tác bị từ chối, thay đổi database được rollback. Bài `RESERVED/COMPLETED` không được sửa/ẩn/đổi ảnh.
 - Vẫn tối đa **6 ảnh bài đăng**. Luồng upload ảnh bài đăng của Sprint 5 giữ nguyên.
-- `SENDER_CONFIRMED`, `RECEIVER_CONFIRMED`, `COMPLETED` đã có trong schema và có thể đọc/lọc nhưng Sprint 6 không cung cấp API tạo các trạng thái này. **Xác nhận hoàn tất hai phía, chuyển món `COMPLETED`, đánh giá uy tín và báo cáo thuộc Sprint 7.**
+- `SENDER_CONFIRMED`, `RECEIVER_CONFIRMED`, `COMPLETED` có thể đọc/lọc bằng API danh sách. Luồng xác nhận hoàn tất, đánh giá uy tín và báo cáo được mô tả trong [Sprint 7](SPRINT7.md).
 
 ## 4. WebSocket cho Bình
 
