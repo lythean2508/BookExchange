@@ -174,7 +174,7 @@ Sau mất mạng/Render khởi động lại, kết nối lại với JWT còn h
 
 ## 6. Kiểm chứng
 
-Đã chạy **42 unit/security tests** và **26 nhóm kiểm tra tích hợp** trên MySQL cục bộ riêng, gồm 10 nhóm Sprint 6. Không dùng database Aiven thật hoặc gửi email thật trong bộ kiểm thử.
+Đã chạy **42 unit/security tests** và **26 nhóm kiểm tra tích hợp** trên MySQL cục bộ riêng, gồm 10 nhóm Sprint 6. Bộ kiểm thử dùng SMTP cục bộ.
 
 Các tình huống chính: hai người cùng chấp nhận một món; trao đổi đảo chiều cùng hai món; hủy giải phóng cả hai món; giá thương lượng; tự giao dịch; đề xuất trùng; sửa/ẩn/đổi ảnh làm đề xuất cũ mất hiệu lực; người ngoài truy cập chat; giả sender; cursor và đã đọc; handshake origin; JWT sai/thu hồi; sự kiện chỉ phát sau commit đến đúng hai người.
 
