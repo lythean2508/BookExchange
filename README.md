@@ -1,6 +1,6 @@
 # BookExchange — Đồ án 1 UIT
 
-BookExchange là nền tảng C2C để sinh viên tặng, đổi hoặc bán lại giáo trình và đồ dùng học tập. Kho mã này chứa backend Java 21, Spring Boot và MySQL. Frontend React/Vite gọi REST API và dùng WebSocket cho tin nhắn.
+BookExchange là nền tảng C2C để sinh viên tặng, đổi hoặc bán lại giáo trình và đồ dùng học tập. Kho mã này chứa backend Java 21 và Spring Boot, hỗ trợ PostgreSQL và MySQL. Frontend React/Vite gọi REST API và dùng WebSocket cho tin nhắn.
 
 | Thành viên | MSSV | Phụ trách |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Các mốc dưới đây theo đề cương năm 2026. Bảng ghi kết quả c�
 
 ## Dùng backend online
 
-Backend chạy trên Render, kết nối MySQL trên Aiven và gửi OTP qua Brevo HTTPS. Xem [Swagger online](https://bookexchange-api.onrender.com/docs/index.html), [OpenAPI JSON](https://bookexchange-api.onrender.com/docs/openapi.json) và [Health API](https://bookexchange-api.onrender.com/api/v1/health).
+Backend chạy trên Render và gửi OTP qua Brevo HTTPS. Xem [cấu hình PostgreSQL trên Supabase](DEPLOYMENT.md#cơ-sở-dữ-liệu-trên-supabase), [Swagger online](https://bookexchange-api.onrender.com/docs/index.html), [OpenAPI JSON](https://bookexchange-api.onrender.com/docs/openapi.json) và [Health API](https://bookexchange-api.onrender.com/api/v1/health).
 
 Bình có thể đặt biến sau trong `.env` của frontend Vite:
 
@@ -33,7 +33,7 @@ VITE_API_BASE_URL=https://bookexchange-api.onrender.com
 
 Vite mặc định chạy ở `http://localhost:5173`. Nếu đổi cổng hoặc deploy frontend sang tên miền khác, thêm đúng origin vào `CORS_ORIGINS` của backend. Nhiều origin ngăn cách bằng dấu phẩy và không kèm đường dẫn.
 
-Tài khoản và dữ liệu local tách riêng với Aiven. Ảnh bài đăng hiện lưu trên filesystem của backend. Trên Render, ảnh có thể mất khi container được thay thế. Xem [cấu hình triển khai](DEPLOYMENT.md) và [cấu hình gửi OTP](MAIL-SETUP.md).
+Mỗi môi trường có dữ liệu và tài khoản riêng khi dùng database khác nhau. Ảnh bài đăng hiện lưu trên filesystem của backend. Trên Render, ảnh có thể mất khi container được thay thế. Xem [cấu hình triển khai](DEPLOYMENT.md) và [cấu hình gửi OTP](MAIL-SETUP.md).
 
 ## Chạy trên máy
 

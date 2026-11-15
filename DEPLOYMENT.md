@@ -6,6 +6,20 @@ Swagger: `https://bookexchange-api.onrender.com/docs/index.html`.
 Frontend Vite đặt `VITE_API_BASE_URL=https://bookexchange-api.onrender.com`.
 Backend cho phép origin `http://localhost:5173` và `http://127.0.0.1:5173` qua cấu hình Render.
 
+## Cơ sở dữ liệu trên Supabase
+
+Khi tạo database mới, chạy [supabase-schema.sql](database/supabase-schema.sql) một lần trong SQL Editor, sau đó chạy [supabase-seed.sql](database/supabase-seed.sql) để thêm vai trò và danh mục UIT. Database bắt đầu với bảng tài khoản và bài đăng trống.
+
+Trong **Render → bookexchange-api → Environment**, cấu hình ba biến kết nối. URL dưới đây dùng chứng chỉ CA công khai được đóng gói trong Docker image và xác thực cả chứng chỉ lẫn hostname.
+
+```dotenv
+DB_URL=jdbc:postgresql://aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?currentSchema=bookexchange&sslmode=verify-full&sslrootcert=/app/supabase-ca.crt
+DB_USERNAME=postgres.bzznmekbtmauysjmkpbh
+DB_PASSWORD=<mật khẩu database của project Supabase>
+```
+
+Giữ các biến JWT, OTP, CORS và Brevo. Sau khi triển khai, kiểm tra [Health API](https://bookexchange-api.onrender.com/api/v1/health), danh mục trường và URL kết nối PostgreSQL trong log khởi động. Khi cần cập nhật CA, lấy chứng chỉ mới từ **Supabase → Database → Settings**.
+
 ## Đăng ký và đăng nhập
 
 Trên Render, mặc định cho phép cả email cá nhân (Gmail, Outlook...) và email trường.
@@ -21,5 +35,5 @@ Ngoài Render, mặc định giữ chế độ email trường; đặt `ALLOW_PE
 ## Phần chưa hoàn thiện trên môi trường online
 
 Đã tích hợp Brevo HTTPS API cho Render và giữ SMTP cho local. Cần thêm `BREVO_API_KEY` và `MAIL_FROM` đã xác minh trước khi gửi OTP online được. Xem [hướng dẫn mail](MAIL-SETUP.md).
-Database online ban đầu chưa có tài khoản test. Tài khoản local không tự đồng bộ lên Aiven.
+Database Supabase mới chỉ có dữ liệu danh mục. Có thể đăng ký tài khoản mới qua Swagger.
 Ảnh đang lưu filesystem của container; cần storage bền vững bên ngoài trước khi dùng với dữ liệu cần lưu lâu dài.

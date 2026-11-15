@@ -5,3 +5,5 @@
 !src/**
 !Dockerfile
 !.dockerignore
+!database/
+!database/supabase-ca.crt

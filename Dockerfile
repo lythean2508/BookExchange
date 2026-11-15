@@ -10,6 +10,7 @@ WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app app \
     && mkdir -p /app/uploads && chown app:app /app/uploads
 COPY --from=build /build/target/bookexchange-0.0.1-SNAPSHOT.jar /app/app.jar
+COPY database/supabase-ca.crt /app/supabase-ca.crt
 ENV SPRING_PROFILES_ACTIVE=render
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60.0 -Djava.awt.headless=true"
 USER app
