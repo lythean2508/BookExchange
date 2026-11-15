@@ -40,7 +40,7 @@ public class ChatService {
                 if(!"RESERVED".equals(item.get("status")) || db.queryForObject("SELECT COUNT(*) FROM EXCHANGE_REQUESTS WHERE (target_item_id=? OR offered_item_id=?) AND ((sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?)) AND status IN ('ACCEPTED','SENDER_CONFIRMED','RECEIVER_CONFIRMED')",Long.class,r.itemId(),r.itemId(),user,r.otherUserId(),r.otherUserId(),user)==0)
                     throw new ApiException(HttpStatus.CONFLICT,"Chỉ mở hội thoại mới cho bài khả dụng hoặc giao dịch đang tham gia.");
             }
-            long key=insert(db,"INSERT INTO CONVERSATIONS(item_id,user_one_id,user_two_id) VALUES(?,?,?)",r.itemId(),one,two);
+            long key=insert(db,"conversation_id","INSERT INTO CONVERSATIONS(item_id,user_one_id,user_two_id) VALUES(?,?,?)",r.itemId(),one,two);
             return new Created(true,detail(key,user));
         });
     }
@@ -50,16 +50,16 @@ public class ChatService {
         result.put("conversationId",key);result.put("itemId",r.get("item_id"));
         result.put("userOneId",r.get("user_one_id"));result.put("userTwoId",r.get("user_two_id"));
         result.put("lastMessageAt",time(r.get("last_message_at")));
-        result.put("otherUser",db.queryForMap("SELECT user_id AS userId,full_name AS fullName,avatar FROM USERS WHERE user_id=?",other));
-        result.put("item",db.queryForMap("SELECT item_id AS itemId,title,status FROM ITEMS WHERE item_id=?",r.get("item_id")));
-        result.put("unreadCount",db.queryForObject("SELECT COUNT(*) FROM MESSAGES WHERE conversation_id=? AND sender_id<>? AND is_read=0",Long.class,key,user));
+        result.put("otherUser",db.queryForMap("SELECT user_id AS \"userId\",full_name AS \"fullName\",avatar FROM USERS WHERE user_id=?",other));
+        result.put("item",db.queryForMap("SELECT item_id AS \"itemId\",title,status FROM ITEMS WHERE item_id=?",r.get("item_id")));
+        result.put("unreadCount",db.queryForObject("SELECT COUNT(*) FROM MESSAGES WHERE conversation_id=? AND sender_id<>? AND is_read=FALSE",Long.class,key,user));
         return result;
     }
     @Transactional(readOnly=true)
     public Map<String,Object> list(long user,int page,int size) {
         page(page,size);
         long count=db.queryForObject("SELECT COUNT(*) FROM CONVERSATIONS WHERE user_one_id=? OR user_two_id=?",Long.class,user,user);
-        var ids=db.queryForList("SELECT conversation_id FROM CONVERSATIONS WHERE user_one_id=? OR user_two_id=? ORDER BY last_message_at DESC,conversation_id DESC LIMIT ? OFFSET ?",Long.class,user,user,size,(long)page*size);
+        var ids=db.queryForList("SELECT conversation_id FROM CONVERSATIONS WHERE user_one_id=? OR user_two_id=? ORDER BY last_message_at IS NULL,last_message_at DESC,conversation_id DESC LIMIT ? OFFSET ?",Long.class,user,user,size,(long)page*size);
         return Map.of("content",ids.stream().map(key->detail(key,user)).toList(),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
     }
     private Map<String,Object> message(long key) {
@@ -72,7 +72,7 @@ public class ChatService {
         return tx.run(() -> {
             var conversation=conversation(key,user,true);long other=partner(conversation,user);
             guard.active(user);guard.active(other);
-            long msg=insert(db,"INSERT INTO MESSAGES(conversation_id,sender_id,content,message_type) VALUES(?,?,?,?)",key,user,text,r.messageType().name());
+            long msg=insert(db,"message_id","INSERT INTO MESSAGES(conversation_id,sender_id,content,message_type) VALUES(?,?,?,?)",key,user,text,r.messageType().name());
             db.update("UPDATE CONVERSATIONS SET last_message_at=CURRENT_TIMESTAMP WHERE conversation_id=?",key);
             var result=message(msg);events.afterCommit(Set.of(user,other),"MESSAGE_CREATED",result);return result;
         });
@@ -89,7 +89,7 @@ public class ChatService {
         tx.run(() -> {
             var r=conversation(key,user,true);
             if(db.queryForObject("SELECT COUNT(*) FROM MESSAGES WHERE conversation_id=? AND message_id=?",Long.class,key,throughId)!=1)throw missing();
-            db.update("UPDATE MESSAGES SET is_read=1 WHERE conversation_id=? AND sender_id<>? AND message_id<=? AND is_read=0",key,user,throughId);
+            db.update("UPDATE MESSAGES SET is_read=TRUE WHERE conversation_id=? AND sender_id<>? AND message_id<=? AND is_read=FALSE",key,user,throughId);
             events.afterCommit(Set.of(user,partner(r,user)),"MESSAGES_READ",Map.of("conversationId",key,"readerId",user,"throughMessageId",throughId));
             return null;
         });

@@ -40,7 +40,7 @@ public class AuthService {
         emailPolicy.validate(r.universityId(),email);
         if (users.byEmail(email).isPresent()) throw new ApiException(HttpStatus.CONFLICT,"Email đã được sử dụng.");
         var roles=db.queryForList("SELECT role_id FROM ROLES WHERE role_name='MEMBER'",Long.class);
-        if (roles.isEmpty()) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"Chưa khởi tạo vai trò MEMBER trong MySQL.");
+        if (roles.isEmpty()) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"Chưa khởi tạo vai trò MEMBER trong cơ sở dữ liệu.");
         db.update("INSERT INTO USERS(role_id,university_id,campus_id,student_code,full_name,email,password,status) VALUES(?,?,?,?,?,?,?,'PENDING_VERIFICATION')",
             roles.getFirst(),r.universityId(),r.campusId(),r.studentCode().trim(),r.fullName().trim(),email,passwords.encode(r.password()));
         issueOtp(email,"VERIFY_EMAIL");
@@ -68,8 +68,16 @@ public class AuthService {
         if (!recent.isEmpty() && recent.getFirst().toInstant().isAfter(Instant.now().minusSeconds(60))) return;
         String code=String.format(Locale.ROOT,"%06d",random.nextInt(1_000_000));
         Instant now=Instant.now();
-        db.update("INSERT INTO ACCOUNT_TOKENS(email,otp_code,otp_type,expire_at,created_at) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE otp_code=VALUES(otp_code),expire_at=VALUES(expire_at),created_at=VALUES(created_at)",
-            email,hash(email,type,code),type,Timestamp.from(now.plusSeconds(600)),Timestamp.from(now));
+        String digest=hash(email,type,code);
+        Timestamp issued=Timestamp.from(now), expires=Timestamp.from(now.plusSeconds(600));
+        // Registration owns the new user row; resend/reset hold its row lock.
+        if (recent.isEmpty()) {
+            db.update("INSERT INTO ACCOUNT_TOKENS(email,otp_code,otp_type,expire_at,created_at) VALUES(?,?,?,?,?)",
+                email,digest,type,expires,issued);
+        } else {
+            db.update("UPDATE ACCOUNT_TOKENS SET otp_code=?,expire_at=?,created_at=? WHERE email=? AND otp_type=?",
+                digest,expires,issued,email,type);
+        }
         mail.send(email,"BookExchange - "+("VERIFY_EMAIL".equals(type)?"Xác minh email":"Đặt lại mật khẩu"),
             "Mã xác nhận của bạn: "+code+"\nCó hiệu lực 10 phút. Mã sẽ bị vô hiệu hóa nếu nhập sai. Không chia sẻ mã này.");
     }

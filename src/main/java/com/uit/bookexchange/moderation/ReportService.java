@@ -15,12 +15,12 @@ import com.uit.bookexchange.api.WriteTransactions;
 @Service
 public class ReportService {
     private static final String FIELDS = """
-        SELECT r.report_id AS reportId, r.target_type AS targetType, r.target_id AS targetId,
-            r.reason, r.description, r.status, r.created_at AS createdAt, r.updated_at AS updatedAt
+        SELECT r.report_id AS "reportId", r.target_type AS "targetType", r.target_id AS "targetId",
+            r.reason, r.description, r.status, r.created_at AS "createdAt", r.updated_at AS "updatedAt"
         """;
     private static final String ADMIN_FIELDS = """
-        , r.reporter_id AS reporterId, r.resolved_by AS resolvedBy, r.admin_note AS adminNote,
-        CASE WHEN r.target_type='ITEM' THEN i.title ELSE u.full_name END AS targetLabel
+        , r.reporter_id AS "reporterId", r.resolved_by AS "resolvedBy", r.admin_note AS "adminNote",
+        CASE WHEN r.target_type='ITEM' THEN i.title ELSE u.full_name END AS "targetLabel"
         """;
     private static final String ADMIN_JOINS = """
         LEFT JOIN ITEMS i ON r.target_type='ITEM' AND i.item_id=r.target_id
@@ -44,7 +44,7 @@ public class ReportService {
                     AND status IN ('OPEN','IN_REVIEW')
                 """, Long.class, report.targetType().name(), report.targetId(), reporter) > 0)
                 throw new ApiException(HttpStatus.CONFLICT, "Bạn đã có báo cáo đang xử lý cho đối tượng này.");
-            long reportId = insert(db, """
+            long reportId = insert(db, "report_id", """
                 INSERT INTO REPORTS(reporter_id, target_type, target_id, reason, description) VALUES(?,?,?,?,?)
                 """, reporter, report.targetType().name(), report.targetId(), report.reason().name(), report.description().strip());
             return detail(reportId, false);

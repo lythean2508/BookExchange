@@ -1,23 +1,26 @@
 package com.uit.bookexchange.item;
 
 import java.math.BigDecimal;
-import java.sql.Statement;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.uit.bookexchange.api.ApiException;
+import com.uit.bookexchange.api.DatabaseDialect;
+import static com.uit.bookexchange.api.SqlSupport.insert;
 
 @Service
 public class ItemService {
     private final JdbcTemplate db;
     private final ImageStorage storage;
+    private final DatabaseDialect dialect;
     private final com.uit.bookexchange.exchange.TradeGuard tradeGuard;
-    public ItemService(JdbcTemplate db, ImageStorage storage,com.uit.bookexchange.exchange.TradeGuard tradeGuard) { this.db=db; this.storage=storage; this.tradeGuard=tradeGuard; }
+    public ItemService(JdbcTemplate db, ImageStorage storage,com.uit.bookexchange.exchange.TradeGuard tradeGuard,DatabaseDialect dialect) {
+        this.db=db;this.storage=storage;this.tradeGuard=tradeGuard;this.dialect=dialect;
+    }
     private static ApiException missing() { return new ApiException(HttpStatus.NOT_FOUND,"Không tìm thấy bài đăng hoặc ảnh."); }
     private static ApiException forbidden() { return new ApiException(HttpStatus.FORBIDDEN,"Bạn không sở hữu bài đăng này."); }
     private Map<String,Object> row(long id,boolean lock) {
@@ -45,13 +48,12 @@ public class ItemService {
     @Transactional
     public Map<String,Object> create(long user,ItemRequest r) {
         validate(r,user);
-        var key=new GeneratedKeyHolder();
-        db.update(c -> {
-            var s=c.prepareStatement("INSERT INTO ITEMS(user_id,category_id,subject_id,campus_id,title,description,trade_type,price,desired_exchange,item_condition,condition_note) VALUES(?,?,?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS);
-            Object[] values={user,r.categoryId(),r.subjectId(),r.campusId(),r.title().trim(),r.description().trim(),r.tradeType().name(),r.price(),r.desiredExchange(),r.itemCondition(),r.conditionNote()};
-            for(int i=0;i<values.length;i++) s.setObject(i+1,values[i]); return s;
-        },key);
-        return detail(Objects.requireNonNull(key.getKey()).longValue(),user,false);
+        long key=insert(db,"item_id","""
+            INSERT INTO ITEMS(user_id,category_id,subject_id,campus_id,title,description,trade_type,price,desired_exchange,item_condition,condition_note)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)
+            """,user,r.categoryId(),r.subjectId(),r.campusId(),r.title().trim(),r.description().trim(),
+            r.tradeType().name(),r.price(),r.desiredExchange(),r.itemCondition(),r.conditionNote());
+        return detail(key,user,false);
     }
     @Transactional
     public Map<String,Object> update(long id,long user,ItemRequest r) {
@@ -97,7 +99,7 @@ public class ItemService {
                 where.append(" AND i.status=?");args.add(status);
             }
         }
-        if(q!=null && !q.isBlank()) { where.append(" AND MATCH(i.title,i.description) AGAINST (? IN NATURAL LANGUAGE MODE)");args.add(q.trim()); }
+        if(q!=null && !q.isBlank()) { where.append(" AND ").append(dialect.itemSearchCondition());args.add(q.trim()); }
         Object[][] filters={{"i.category_id",category},{"i.subject_id",subject},{"c.university_id",university},{"i.campus_id",campus},{"i.trade_type",type==null?null:type.name()}};
         for(var f:filters) if(f[1]!=null) { where.append(" AND ").append(f[0]).append("=?");args.add(f[1]); }
         if(min!=null) {where.append(" AND i.price>=?");args.add(min);}
@@ -120,7 +122,7 @@ public class ItemService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCompletion(int status) { if(status!=STATUS_COMMITTED) created.forEach(storage::delete); }
         });
-        boolean cover=db.queryForObject("SELECT COUNT(*) FROM ITEM_IMAGES WHERE item_id=? AND is_thumbnail=1",Long.class,id)>0;
+        boolean cover=db.queryForObject("SELECT COUNT(*) FROM ITEM_IMAGES WHERE item_id=? AND is_thumbnail=TRUE",Long.class,id)>0;
         for(byte[] bytes:encoded) {
             int position=1; while(occupied.contains(position))position++;
             String name=storage.save(bytes);created.add(name);
@@ -135,9 +137,9 @@ public class ItemService {
         var rows=db.queryForList("SELECT image_url FROM ITEM_IMAGES WHERE item_id=? AND image_id=?",String.class,id,image);
         if(rows.isEmpty())throw missing();
         db.update("DELETE FROM ITEM_IMAGES WHERE item_id=? AND image_id=?",id,image);
-        if(db.queryForObject("SELECT COUNT(*) FROM ITEM_IMAGES WHERE item_id=? AND is_thumbnail=1",Long.class,id)==0) {
+        if(db.queryForObject("SELECT COUNT(*) FROM ITEM_IMAGES WHERE item_id=? AND is_thumbnail=TRUE",Long.class,id)==0) {
             var ids=db.queryForList("SELECT image_id FROM ITEM_IMAGES WHERE item_id=? ORDER BY image_position LIMIT 1",Long.class,id);
-            if(!ids.isEmpty())db.update("UPDATE ITEM_IMAGES SET is_thumbnail=1 WHERE image_id=?",ids.getFirst());
+            if(!ids.isEmpty())db.update("UPDATE ITEM_IMAGES SET is_thumbnail=TRUE WHERE image_id=?",ids.getFirst());
         }
         pending(id);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -148,8 +150,8 @@ public class ItemService {
     public void thumbnail(long id,long image,long user) {
         owned(id,user);
         if(db.queryForObject("SELECT COUNT(*) FROM ITEM_IMAGES WHERE item_id=? AND image_id=?",Long.class,id,image)!=1)throw missing();
-        db.update("UPDATE ITEM_IMAGES SET is_thumbnail=0 WHERE item_id=?",id);
-        db.update("UPDATE ITEM_IMAGES SET is_thumbnail=1 WHERE item_id=? AND image_id=?",id,image);pending(id);
+        db.update("UPDATE ITEM_IMAGES SET is_thumbnail=FALSE WHERE item_id=?",id);
+        db.update("UPDATE ITEM_IMAGES SET is_thumbnail=TRUE WHERE item_id=? AND image_id=?",id,image);pending(id);
     }
     public java.nio.file.Path content(long id,long image,Long user,boolean admin) {
         detail(id,user,admin);

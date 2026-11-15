@@ -178,8 +178,8 @@ def run(request,sql,passed,owner,other,admin,png):
     assert history['hasMore'] and len(history['content'])==1
     assert request('GET',f"/conversations/{key}/messages?afterId={history['nextAfterId']}",token=other)['content'][0]['messageId']==reply['messageId']
     request('PUT',f'/conversations/{key}/read-receipt',dict(throughMessageId=reply['messageId']),other,204)
-    assert sql(f"SELECT is_read FROM MESSAGES WHERE message_id={msg['messageId']}",True)=='1'
-    assert sql(f"SELECT is_read FROM MESSAGES WHERE message_id={reply['messageId']}",True)=='0'
+    assert sql(f"SELECT CASE WHEN is_read THEN 1 ELSE 0 END FROM MESSAGES WHERE message_id={msg['messageId']}",True)=='1'
+    assert sql(f"SELECT CASE WHEN is_read THEN 1 ELSE 0 END FROM MESSAGES WHERE message_id={reply['messageId']}",True)=='0'
     another=request('POST','/conversations',dict(itemId=chat_item,otherUserId=third_id),owner,201)['conversationId']
     foreign=request('POST',f'/conversations/{another}/messages',dict(messageType='TEXT',content='Foreign conversation'),third,201)
     request('PUT',f'/conversations/{key}/read-receipt',dict(throughMessageId=foreign['messageId']),other,404)

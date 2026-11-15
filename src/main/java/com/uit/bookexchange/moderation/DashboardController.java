@@ -34,7 +34,7 @@ public class DashboardController {
             Long.class, start, end);
         long pendingItems = db.queryForObject("SELECT COUNT(*) FROM ITEMS WHERE status='PENDING'", Long.class);
         var reportCounts = db.queryForMap("""
-            SELECT COUNT(*) AS openReports, COUNT(DISTINCT CASE WHEN target_type='ITEM' THEN target_id END) AS reportedItems
+            SELECT COUNT(*) AS "openReports", COUNT(DISTINCT CASE WHEN target_type='ITEM' THEN target_id END) AS "reportedItems"
             FROM REPORTS WHERE status IN ('OPEN','IN_REVIEW')
             """);
         var exchanges = db.queryForMap("""
@@ -46,12 +46,12 @@ public class DashboardController {
         BigDecimal rate = total == 0 ? new BigDecimal("0.00")
             : BigDecimal.valueOf(completed).movePointRight(2).divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
         var topSubjects = db.queryForList("""
-            SELECT s.subject_id AS subjectId, s.university_id AS universityId, s.subject_code AS subjectCode,
-                s.subject_name AS subjectName, COUNT(*) AS itemCount
+            SELECT s.subject_id AS "subjectId", s.university_id AS "universityId", s.subject_code AS "subjectCode",
+                s.subject_name AS "subjectName", COUNT(*) AS "itemCount"
             FROM ITEMS i JOIN SUBJECTS s ON s.subject_id=i.subject_id
             WHERE i.created_at>=? AND i.created_at<? AND i.status IN ('AVAILABLE','RESERVED','COMPLETED')
             GROUP BY s.subject_id,s.university_id,s.subject_code,s.subject_name
-            ORDER BY itemCount DESC,s.subject_id LIMIT ?
+            ORDER BY COUNT(*) DESC,s.subject_id LIMIT ?
             """, start, end, top);
         return Map.of("from", from, "to", to, "newItems", newItems, "pendingItems", pendingItems,
             "openReports", reportCounts.get("openReports"), "reportedItems", reportCounts.get("reportedItems"),

@@ -7,8 +7,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 @Configuration
 public class SchemaCheck {
-    @Bean ApplicationRunner checkAuthSchema(JdbcTemplate db) {
+    @Bean ApplicationRunner checkAuthSchema(JdbcTemplate db, DatabaseDialect dialect) {
         return args -> {
+            if (dialect.postgres()
+                && !"bookexchange".equals(db.queryForObject("SELECT current_schema()", String.class)))
+                throw new IllegalStateException("PostgreSQL cần schema bookexchange và currentSchema=bookexchange trong DB_URL.");
             // JDBC queries are not covered by Hibernate's entity validation.
             db.queryForList("SELECT user_id,role_id,university_id,campus_id,student_code,full_name,email,password,phone,avatar,trust_score,status FROM USERS WHERE 1=0");
             db.queryForList("SELECT role_id,role_name FROM ROLES WHERE 1=0");
@@ -22,10 +25,17 @@ public class SchemaCheck {
             db.queryForList("SELECT message_id,conversation_id,sender_id,content,message_type,is_read,created_at FROM MESSAGES WHERE 1=0");
             db.queryForList("SELECT item_id,user_id,title,description,trade_type,price,item_condition,status,approved_by FROM ITEMS WHERE 1=0");
             db.queryForList("SELECT image_id,item_id,image_url,image_position,is_thumbnail,thumbnail_item_id FROM ITEM_IMAGES WHERE 1=0");
-            if (db.queryForObject("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND LOWER(table_name)='items' AND index_type='FULLTEXT' AND index_name='ft_items_content'",Long.class)!=2)
+            if (dialect.postgres()) {
+                if (db.queryForObject("""
+                    SELECT COUNT(*) FROM pg_indexes WHERE schemaname='bookexchange' AND tablename='items'
+                        AND indexname='ft_items_content'
+                    """, Long.class) != 1)
+                    throw new IllegalStateException("Thiếu chỉ mục tìm kiếm. Đối chiếu database/supabase-schema.sql.");
+            } else if (db.queryForObject("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND LOWER(table_name)='items' AND index_type='FULLTEXT' AND index_name='ft_items_content'",Long.class)!=2) {
                 throw new IllegalStateException("Thiếu FULLTEXT ft_items_content(title,description). Đối chiếu database/schema.sql.");
+            }
             if (db.queryForObject("SELECT COUNT(*) FROM ROLES WHERE role_name IN ('MEMBER','ADMIN')",Long.class) != 2)
-                throw new IllegalStateException("MySQL thiếu vai trò MEMBER/ADMIN. Hãy kiểm tra bước khởi tạo của ansql.sql.");
+                throw new IllegalStateException("Cơ sở dữ liệu thiếu vai trò MEMBER/ADMIN. Kiểm tra bước khởi tạo dữ liệu.");
         };
     }
 }

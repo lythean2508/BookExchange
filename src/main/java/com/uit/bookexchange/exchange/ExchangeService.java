@@ -53,7 +53,7 @@ public class ExchangeService {
             terms(target,offered,sender,amount);
             if(!db.queryForList("SELECT request_id FROM EXCHANGE_REQUESTS WHERE target_item_id=? AND sender_id=? AND status='PENDING' FOR UPDATE",targetId,sender).isEmpty())
                 throw conflict("Bạn đã có một đề xuất đang chờ cho bài này.");
-            long request=insert(db,"INSERT INTO EXCHANGE_REQUESTS(sender_id,receiver_id,target_item_id,offered_item_id,compensation_amount,meeting_location,meeting_time,note) VALUES(?,?,?,?,?,?,?,?)",
+            long request=insert(db,"request_id","INSERT INTO EXCHANGE_REQUESTS(sender_id,receiver_id,target_item_id,offered_item_id,compensation_amount,meeting_location,meeting_time,note) VALUES(?,?,?,?,?,?,?,?)",
                 sender,id(target,"user_id"),targetId,r.offeredItemId(),amount,r.meetingLocation(),r.meetingTime()==null?null:Timestamp.from(r.meetingTime().toInstant()),r.note());
             var result=detail(request,sender); emit(row(request,false),result); return result;
         });
@@ -136,7 +136,7 @@ public class ExchangeService {
         return result;
     }
     private Map<String,Object> itemSummary(long item) {
-        return db.queryForMap("SELECT item_id AS itemId,user_id AS ownerId,title,trade_type AS tradeType,status,price FROM ITEMS WHERE item_id=?",item);
+        return db.queryForMap("SELECT item_id AS \"itemId\",user_id AS \"ownerId\",title,trade_type AS \"tradeType\",status,price FROM ITEMS WHERE item_id=?",item);
     }
     @Transactional(readOnly=true)
     public Map<String,Object> list(long user,Direction direction,Status status,int page,int size) {

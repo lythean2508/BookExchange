@@ -1,6 +1,6 @@
-"""Integration test with a separate LOCAL MySQL on port 13317 and a non-forwarding SMTP sink.
-Usage: python scripts/integration_test.py --schema path/to/ansql.sql --mysql path/to/mysql.exe
-Requires an already running disposable MySQL instance (root, empty password).
+"""Integration tests with a separate LOCAL database and a non-forwarding SMTP sink.
+Use --mysql path/to/mysql.exe for a disposable MySQL instance (port 13317, root, empty password).
+Use --psql path/to/psql.exe for a disposable PostgreSQL instance (port 15432, postgres, local trust).
 Creates a uniquely named database; never drops or modifies existing databases.
 """
 import argparse
@@ -19,28 +19,47 @@ import urllib.request
 import urllib.error
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--schema', default=str(Path(__file__).resolve().parents[1]/'database/schema.sql'))
-parser.add_argument('--mysql', required=True)
+parser.add_argument('--schema')
+database_client = parser.add_mutually_exclusive_group(required=True)
+database_client.add_argument('--mysql')
+database_client.add_argument('--psql')
+parser.add_argument('--pg-port', default='15432')
 parser.add_argument('--java', default='java')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
-schema = 'sprint5_test_' + secrets.token_hex(6)
+schema = 'bookexchange_test_' + secrets.token_hex(6)
 
 def sql(statement, database=False):
-    command = [args.mysql, '--no-defaults', '--host=127.0.0.1', '--port=13317',
-               '--user=root', '--default-character-set=utf8mb4', '--batch', '--skip-column-names']
-    if database:
-        command.append(schema)
-    result = subprocess.run(command, input=statement, encoding='utf-8', capture_output=True)
+    env = os.environ.copy()
+    if args.psql:
+        command = [args.psql, '-XqAt', '-w', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1',
+                   '-p', args.pg_port, '-U', 'postgres', '-d', schema if database else 'postgres']
+        env.update(PGCLIENTENCODING='UTF8', PGOPTIONS='-c search_path=bookexchange,pg_catalog -c timezone=UTC')
+    else:
+        command = [args.mysql, '--no-defaults', '--host=127.0.0.1', '--port=13317',
+                   '--user=root', '--default-character-set=utf8mb4', '--batch', '--skip-column-names']
+        if database:
+            command.append(schema)
+    result = subprocess.run(command, input=statement, encoding='utf-8', capture_output=True, env=env)
     if result.returncode:
         raise RuntimeError(result.stderr)
     return result.stdout.strip()
 
-source = Path(args.schema).read_text(encoding='utf-8-sig')
-assert 'student_exchange' in source
-sql(source.replace('student_exchange', schema))
-sql("INSERT INTO ROLES(role_name) VALUES('MEMBER'),('ADMIN') ON DUPLICATE KEY UPDATE role_name=VALUES(role_name);"
-    "INSERT INTO UNIVERSITIES(university_name) VALUES('Test University'),('Other University');"
+if args.psql:
+    sql('CREATE DATABASE ' + schema)
+    source = Path(args.schema or root/'database/supabase-schema.sql').read_text(encoding='utf-8-sig')
+    sql(source, True)
+    sql("INSERT INTO ROLES(role_name) VALUES('MEMBER'),('ADMIN');", True)
+    jdbc_url = f'jdbc:postgresql://127.0.0.1:{args.pg_port}/{schema}?currentSchema=bookexchange'
+    db_user = 'postgres'
+else:
+    source = Path(args.schema or root/'database/schema.sql').read_text(encoding='utf-8-sig')
+    assert 'student_exchange' in source
+    sql(source.replace('student_exchange', schema))
+    sql("INSERT INTO ROLES(role_name) VALUES('MEMBER'),('ADMIN') ON DUPLICATE KEY UPDATE role_name=VALUES(role_name);", True)
+    jdbc_url = f'jdbc:mysql://127.0.0.1:13317/{schema}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true'
+    db_user = 'root'
+sql("INSERT INTO UNIVERSITIES(university_name) VALUES('Test University'),('Other University');"
     "INSERT INTO CAMPUSES(university_id,campus_name,address) VALUES(1,'Main','Test address'),(2,'Other','Other address');", True)
 
 messages = []
@@ -72,8 +91,8 @@ server = socketserver.ThreadingTCPServer(('127.0.0.1', 0), SMTP)
 server.daemon_threads = True
 threading.Thread(target=server.serve_forever, daemon=True).start()
 environment = os.environ.copy()
-environment.update(DB_URL=f'jdbc:mysql://127.0.0.1:13317/{schema}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true',
-    DB_USERNAME='root', DB_PASSWORD='', JWT_SECRET=secrets.token_urlsafe(48), OTP_SECRET=secrets.token_urlsafe(48),
+environment.update(DB_URL=jdbc_url,
+    DB_USERNAME=db_user, DB_PASSWORD='', JWT_SECRET=secrets.token_urlsafe(48), OTP_SECRET=secrets.token_urlsafe(48),
     STUDENT_EMAIL_DOMAINS='1=student.test;2=other.test', MAIL_PROVIDER='SMTP', ALLOW_PERSONAL_EMAIL='false', SMTP_HOST='127.0.0.1',
     SMTP_PORT=str(server.server_address[1]), SMTP_AUTH='false', SMTP_STARTTLS='false', SMTP_STARTTLS_REQUIRED='false',
     SPRING_PROFILES_ACTIVE='integration', SMTP_TEST_CONNECTION='false', UPLOAD_DIRECTORY=str(root/'target'/schema/'uploads'),
@@ -116,7 +135,7 @@ with log_path.open('w', encoding='utf-8') as log:
                 time.sleep(0.5)
         else:
             raise RuntimeError('Application startup timed out')
-        passed('Application starts against real MySQL')
+        passed('Application starts against real ' + ('PostgreSQL' if args.psql else 'MySQL'))
         request('GET','/me', expected=401)
         passed('Anonymous profile access rejected')
         registration = dict(email='an@student.test',password='Password123!',fullName='Ly The An',

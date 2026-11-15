@@ -40,7 +40,7 @@ public class ReviewService {
                 Long.class, requestId, reviewer) > 0)
                 throw new ApiException(HttpStatus.CONFLICT, "Bạn đã đánh giá giao dịch này.");
 
-            long reviewId = insert(db, """
+            long reviewId = insert(db, "review_id", """
                 INSERT INTO REVIEWS(request_id, reviewer_id, reviewee_id, rating, comment)
                 VALUES(?,?,?,?,?)
                 """, requestId, reviewer, reviewee, rating, comment == null || comment.isBlank() ? null : comment.strip());
@@ -50,8 +50,8 @@ public class ReviewService {
                 ) WHERE user_id=?
                 """, reviewee, reviewee);
             return db.queryForMap("""
-                SELECT review_id AS reviewId, request_id AS requestId, reviewer_id AS reviewerId,
-                    reviewee_id AS revieweeId, rating, comment, created_at AS createdAt
+                SELECT review_id AS "reviewId", request_id AS "requestId", reviewer_id AS "reviewerId",
+                    reviewee_id AS "revieweeId", rating, comment, created_at AS "createdAt"
                 FROM REVIEWS WHERE review_id=?
                 """, reviewId);
         });
@@ -68,7 +68,7 @@ public class ReviewService {
         if (scores.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng.");
         long total = db.queryForObject("SELECT COUNT(*) FROM REVIEWS WHERE reviewee_id=?", Long.class, userId);
         var rows = db.queryForList("""
-            SELECT r.review_id AS reviewId, u.full_name AS reviewerName, r.rating, r.comment, r.created_at AS createdAt
+            SELECT r.review_id AS "reviewId", u.full_name AS "reviewerName", r.rating, r.comment, r.created_at AS "createdAt"
             FROM REVIEWS r JOIN USERS u ON u.user_id=r.reviewer_id
             WHERE r.reviewee_id=? ORDER BY r.created_at DESC,r.review_id DESC LIMIT ? OFFSET ?
             """, userId, size, (long)pageNumber * size);

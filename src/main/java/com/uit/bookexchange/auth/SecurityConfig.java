@@ -17,6 +17,13 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.*;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import com.uit.bookexchange.user.UserStore;
 
 @Configuration
@@ -44,7 +51,24 @@ public class SecurityConfig {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),account));
         return decoder;
     }
-    @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
+    @Bean SecurityFilterChain security(HttpSecurity http,
+        @Value("${APP_DB_MIGRATION_READ_ONLY:false}") boolean migrationReadOnly) throws Exception {
+        if (migrationReadOnly) {
+            http.addFilterAfter(new OncePerRequestFilter() {
+                @Override
+                protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                    throws ServletException, IOException {
+                    if (Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod())
+                        || ("POST".equals(request.getMethod()) && "/api/v1/auth/login".equals(request.getServletPath()))) {
+                        chain.doFilter(request, response);
+                        return;
+                    }
+                    response.setStatus(503);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"message\":\"Tạm dừng ghi dữ liệu để chuyển cơ sở dữ liệu. Vui lòng thử lại sau.\"}");
+                }
+            }, CorsFilter.class);
+        }
         return http.csrf(c -> c.disable()).cors(c -> {}).sessionManagement(c -> c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(new AuthRateLimitFilter(), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
             .exceptionHandling(e -> e.authenticationEntryPoint((r,s,x) -> error(s,401)).accessDeniedHandler((r,s,x) -> error(s,403)))
