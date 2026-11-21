@@ -1,6 +1,8 @@
 package com.uit.bookexchange.chat;
 
 import static com.uit.bookexchange.api.SqlSupport.*;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,6 +15,15 @@ import com.uit.bookexchange.chat.ChatDtos.*;
 
 @Service
 public class ChatService {
+    private static final String CONVERSATION_FIELDS="""
+        SELECT c.*,u.user_id AS other_user_id,u.full_name AS other_full_name,u.avatar AS other_avatar,
+            i.title AS item_title,i.status AS item_status,
+            (SELECT COUNT(*) FROM MESSAGES m WHERE m.conversation_id=c.conversation_id
+                AND m.sender_id<>? AND m.is_read=FALSE) AS unread_count
+        FROM CONVERSATIONS c
+        JOIN USERS u ON u.user_id=CASE WHEN c.user_one_id=? THEN c.user_two_id ELSE c.user_one_id END
+        JOIN ITEMS i ON i.item_id=c.item_id
+        """;
     private final JdbcTemplate db;private final TradeGuard guard;
     private final WriteTransactions tx;private final RealtimeHub events;
     public ChatService(JdbcTemplate db,TradeGuard guard,WriteTransactions tx,RealtimeHub events) {
@@ -46,26 +57,40 @@ public class ChatService {
     }
     @Transactional(readOnly=true)
     public Map<String,Object> detail(long key,long user) {
-        var r=conversation(key,user,false);var result=new LinkedHashMap<String,Object>();long other=partner(r,user);
-        result.put("conversationId",key);result.put("itemId",r.get("item_id"));
-        result.put("userOneId",r.get("user_one_id"));result.put("userTwoId",r.get("user_two_id"));
-        result.put("lastMessageAt",time(r.get("last_message_at")));
-        result.put("otherUser",db.queryForMap("SELECT user_id AS \"userId\",full_name AS \"fullName\",avatar FROM USERS WHERE user_id=?",other));
-        result.put("item",db.queryForMap("SELECT item_id AS \"itemId\",title,status FROM ITEMS WHERE item_id=?",r.get("item_id")));
-        result.put("unreadCount",db.queryForObject("SELECT COUNT(*) FROM MESSAGES WHERE conversation_id=? AND sender_id<>? AND is_read=FALSE",Long.class,key,user));
+        var rows=db.queryForList(CONVERSATION_FIELDS+" WHERE c.conversation_id=? AND (c.user_one_id=? OR c.user_two_id=?)",user,user,key,user,user);
+        if(rows.isEmpty()) throw missing();
+        return conversationResponse(rows.getFirst());
+    }
+    private Map<String,Object> conversationResponse(Map<String,Object> r) {
+        var result = new LinkedHashMap<String,Object>();
+        result.put("conversationId", r.get("conversation_id"));
+        result.put("itemId", r.get("item_id"));
+        result.put("userOneId", r.get("user_one_id"));
+        result.put("userTwoId", r.get("user_two_id"));
+        result.put("lastMessageAt", time(r.get("last_message_at")));
+        var other = new LinkedHashMap<String,Object>();
+        other.put("userId", r.get("other_user_id"));
+        other.put("fullName", r.get("other_full_name"));
+        other.put("avatar", r.get("other_avatar"));
+        result.put("otherUser", other);
+        result.put("item", Map.of("itemId", r.get("item_id"), "title", r.get("item_title"), "status", r.get("item_status")));
+        result.put("unreadCount", r.get("unread_count"));
         return result;
     }
     @Transactional(readOnly=true)
     public Map<String,Object> list(long user,int page,int size) {
         page(page,size);
         long count=db.queryForObject("SELECT COUNT(*) FROM CONVERSATIONS WHERE user_one_id=? OR user_two_id=?",Long.class,user,user);
-        var ids=db.queryForList("SELECT conversation_id FROM CONVERSATIONS WHERE user_one_id=? OR user_two_id=? ORDER BY last_message_at IS NULL,last_message_at DESC,conversation_id DESC LIMIT ? OFFSET ?",Long.class,user,user,size,(long)page*size);
-        return Map.of("content",ids.stream().map(key->detail(key,user)).toList(),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
+        var rows=db.queryForList(CONVERSATION_FIELDS+" WHERE c.user_one_id=? OR c.user_two_id=? ORDER BY c.last_message_at IS NULL,c.last_message_at DESC,c.conversation_id DESC LIMIT ? OFFSET ?",user,user,user,user,size,(long)page*size);
+        return Map.of("content",rows.stream().map(this::conversationResponse).toList(),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
     }
     private Map<String,Object> message(long key) {
-        return db.queryForObject("SELECT * FROM MESSAGES WHERE message_id=?",(r,n)->Map.of(
+        return db.queryForObject("SELECT * FROM MESSAGES WHERE message_id=?",this::messageResponse,key);
+    }
+    private Map<String,Object> messageResponse(ResultSet r,int index) throws SQLException {
+        return Map.of(
             "messageId",r.getLong("message_id"),"conversationId",r.getLong("conversation_id"),"senderId",r.getLong("sender_id"),
-            "messageType",r.getString("message_type"),"content",r.getString("content"),"isRead",r.getBoolean("is_read"),"createdAt",r.getTimestamp("created_at").toInstant()),key);
+            "messageType",r.getString("message_type"),"content",r.getString("content"),"isRead",r.getBoolean("is_read"),"createdAt",r.getTimestamp("created_at").toInstant());
     }
     public Map<String,Object> send(long key,long user,Message r) {
         String text=r.validatedContent();
@@ -81,9 +106,10 @@ public class ChatService {
     public Map<String,Object> messages(long key,long user,long afterId,int size) {
         conversation(key,user,false);
         if(afterId<0 || size<1 || size>50)throw ApiException.bad("afterId phải không âm; size từ 1–50.");
-        var ids=db.queryForList("SELECT message_id FROM MESSAGES WHERE conversation_id=? AND message_id>? ORDER BY message_id LIMIT ?",Long.class,key,afterId,size+1);
-        boolean more=ids.size()>size;if(more)ids=new ArrayList<>(ids.subList(0,size));
-        return Map.of("content",ids.stream().map(this::message).toList(),"hasMore",more,"nextAfterId",ids.isEmpty()?afterId:ids.getLast());
+        var rows=db.query("SELECT * FROM MESSAGES WHERE conversation_id=? AND message_id>? ORDER BY message_id LIMIT ?",this::messageResponse,key,afterId,size+1);
+        boolean more=rows.size()>size;
+        var content=more?List.copyOf(rows.subList(0,size)):rows;
+        return Map.of("content",content,"hasMore",more,"nextAfterId",content.isEmpty()?afterId:content.getLast().get("messageId"));
     }
     public void read(long key,long user,long throughId) {
         tx.run(() -> {

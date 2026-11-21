@@ -14,8 +14,16 @@ public class ReportController {
     public enum Status { OPEN, IN_REVIEW, RESOLVED, DISMISSED }
     public enum Decision { IN_REVIEW, RESOLVED, DISMISSED }
     public record Create(@NotNull TargetType targetType, @NotNull @Positive Long targetId,
-        @NotNull Reason reason, @NotBlank @Size(max=2000) String description) {}
-    public record Moderate(@NotNull Decision status, @Size(max=1000) String adminNote) {}
+        @NotNull Reason reason, @NotBlank @Size(max=2000) String description) {
+        public Create {
+            description = com.uit.bookexchange.api.InputText.clean(description);
+        }
+    }
+    public record Moderate(@NotNull Decision status, @Size(max=1000) String adminNote) {
+        public Moderate {
+            adminNote = com.uit.bookexchange.api.InputText.clean(adminNote);
+        }
+    }
 
     private final ReportService service;
 

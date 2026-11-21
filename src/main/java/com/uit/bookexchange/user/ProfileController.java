@@ -21,7 +21,13 @@ public class ProfileController {
     public record Update(@NotBlank @Size(max=100) String fullName,
         @Pattern(regexp="[+0-9() .-]{5,20}") String phone,
         @Pattern(regexp="https?://[^\\s]+") @Size(max=1000) String avatar,
-        @Positive Long campusId) {}
+        @Positive Long campusId) {
+        public Update {
+            fullName = com.uit.bookexchange.api.InputText.clean(fullName);
+            phone = com.uit.bookexchange.api.InputText.clean(phone);
+            avatar = com.uit.bookexchange.api.InputText.clean(avatar);
+        }
+    }
     private long id(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
     @GetMapping public Object me(@AuthenticationPrincipal Jwt jwt) { return users.profile(id(jwt)); }
     @PutMapping @Transactional

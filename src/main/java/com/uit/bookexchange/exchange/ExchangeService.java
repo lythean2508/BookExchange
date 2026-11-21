@@ -14,6 +14,15 @@ import com.uit.bookexchange.exchange.ExchangeDtos.*;
 
 @Service
 public class ExchangeService {
+    private static final String SUMMARY_FIELDS="""
+        SELECT r.*,t.user_id AS target_owner_id,t.title AS target_title,t.trade_type AS target_trade_type,
+            t.status AS target_status,t.price AS target_price,
+            o.user_id AS offered_owner_id,o.title AS offered_title,o.trade_type AS offered_trade_type,
+            o.status AS offered_status,o.price AS offered_price
+        FROM EXCHANGE_REQUESTS r
+        JOIN ITEMS t ON t.item_id=r.target_item_id
+        LEFT JOIN ITEMS o ON o.item_id=r.offered_item_id
+        """;
     private final JdbcTemplate db; private final TradeGuard guard;
     private final WriteTransactions tx; private final RealtimeHub events;
     public ExchangeService(JdbcTemplate db,TradeGuard guard,WriteTransactions tx,RealtimeHub events) {
@@ -128,25 +137,37 @@ public class ExchangeService {
     }
     @Transactional(readOnly=true)
     public Map<String,Object> detail(long request,long user) {
-        var r=row(request,false);participant(r,user);var result=new LinkedHashMap<String,Object>();
+        var rows=db.queryForList(SUMMARY_FIELDS+" WHERE r.request_id=? AND (r.sender_id=? OR r.receiver_id=?)",request,user,user);
+        if(rows.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND,"Không tìm thấy đề xuất.");
+        return requestResponse(rows.getFirst());
+    }
+    private Map<String,Object> requestResponse(Map<String,Object> r) {
+        var result=new LinkedHashMap<String,Object>();
         String[][] columns={{"requestId","request_id"},{"senderId","sender_id"},{"receiverId","receiver_id"},{"targetItemId","target_item_id"},{"offeredItemId","offered_item_id"},{"compensationAmount","compensation_amount"},{"meetingLocation","meeting_location"},{"meetingTime","meeting_time"},{"note","note"},{"status","status"},{"createdAt","created_at"},{"updatedAt","updated_at"},{"completedAt","completed_at"}};
         for(var pair:columns)result.put(pair[0],time(r.get(pair[1])));
-        result.put("targetItem",itemSummary(id(r,"target_item_id")));
-        result.put("offeredItem",r.get("offered_item_id")==null?null:itemSummary((Long)r.get("offered_item_id")));
+        result.put("targetItem",itemSummary(r,"target"));
+        result.put("offeredItem",r.get("offered_item_id")==null?null:itemSummary(r,"offered"));
         return result;
     }
-    private Map<String,Object> itemSummary(long item) {
-        return db.queryForMap("SELECT item_id AS \"itemId\",user_id AS \"ownerId\",title,trade_type AS \"tradeType\",status,price FROM ITEMS WHERE item_id=?",item);
+    private Map<String,Object> itemSummary(Map<String,Object> r,String prefix) {
+        var result = new LinkedHashMap<String,Object>();
+        result.put("itemId", r.get(prefix+"_item_id"));
+        result.put("ownerId", r.get(prefix+"_owner_id"));
+        result.put("title", r.get(prefix+"_title"));
+        result.put("tradeType", r.get(prefix+"_trade_type"));
+        result.put("status", r.get(prefix+"_status"));
+        result.put("price", r.get(prefix+"_price"));
+        return result;
     }
     @Transactional(readOnly=true)
     public Map<String,Object> list(long user,Direction direction,Status status,int page,int size) {
         page(page,size);var args=new ArrayList<Object>();
-        String where=switch(direction) {case SENT -> "sender_id=?";case RECEIVED -> "receiver_id=?";case ALL -> "(sender_id=? OR receiver_id=?)";};
+        String where=switch(direction) {case SENT -> "r.sender_id=?";case RECEIVED -> "r.receiver_id=?";case ALL -> "(r.sender_id=? OR r.receiver_id=?)";};
         args.add(user);if(direction==Direction.ALL)args.add(user);
-        if(status!=null){where+=" AND status=?";args.add(status.name());}
-        long count=db.queryForObject("SELECT COUNT(*) FROM EXCHANGE_REQUESTS WHERE "+where,Long.class,args.toArray());
+        if(status!=null){where+=" AND r.status=?";args.add(status.name());}
+        long count=db.queryForObject("SELECT COUNT(*) FROM EXCHANGE_REQUESTS r WHERE "+where,Long.class,args.toArray());
         args.add(size);args.add((long)page*size);
-        var ids=db.queryForList("SELECT request_id FROM EXCHANGE_REQUESTS WHERE "+where+" ORDER BY created_at DESC,request_id DESC LIMIT ? OFFSET ?",Long.class,args.toArray());
-        return Map.of("content",ids.stream().map(key->detail(key,user)).toList(),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
+        var rows=db.queryForList(SUMMARY_FIELDS+" WHERE "+where+" ORDER BY r.created_at DESC,r.request_id DESC LIMIT ? OFFSET ?",args.toArray());
+        return Map.of("content",rows.stream().map(this::requestResponse).toList(),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
     }
 }

@@ -6,7 +6,12 @@ public class AuthDtos {
     public record Register(@NotBlank @Email @Size(max=254) String email,
         @NotBlank @Size(min=10,max=72) String password,
         @NotBlank @Size(max=100) String fullName, @NotBlank @Size(max=30) String studentCode,
-        @Positive long universityId, @Positive Long campusId) {}
+        @Positive long universityId, @Positive Long campusId) {
+        public Register {
+            fullName = com.uit.bookexchange.api.InputText.clean(fullName);
+            studentCode = com.uit.bookexchange.api.InputText.clean(studentCode);
+        }
+    }
     public record Login(@NotBlank @Email @Size(max=254) String email, @NotBlank @Size(max=72) String password) {}
     public record EmailRequest(@NotBlank @Email @Size(max=254) String email) {}
     public record Verify(@NotBlank @Email @Size(max=254) String email, @Pattern(regexp="[0-9]{6}") @NotNull String otp) {}

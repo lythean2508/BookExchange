@@ -7,7 +7,7 @@ BookExchange là nền tảng C2C để sinh viên tặng, đổi hoặc bán l�
 | Lý Thế An | 24520001 | Backend, thiết kế dữ liệu và triển khai API |
 | Nguyễn Huy Bình | 24520197 | Thiết kế giao diện và tích hợp frontend theo phân công đề cương |
 
-## Tiến độ Sprint 1–7
+## Tiến độ Sprint 1–8
 
 Các mốc dưới đây theo đề cương năm 2026. Bảng ghi kết quả của nhóm ở giai đoạn thiết kế và phần backend có thể đối chiếu trong kho mã.
 
@@ -20,6 +20,7 @@ Các mốc dưới đây theo đề cương năm 2026. Bảng ghi kết quả c�
 | **5 · Bài đăng và tìm kiếm** | 10/10–24/10 | Đăng bài Tặng/Đổi/Bán, gắn môn học, tải tối đa 6 ảnh và chọn ảnh bìa. Admin duyệt bài. Tìm kiếm FULLTEXT, lọc và phân trang. [Hướng dẫn Sprint 5](SPRINT5.md) |
 | **6 · Đề xuất và tin nhắn** | 24/10–07/11 | Gửi, chấp nhận, từ chối hoặc hủy đề xuất. Giữ món khi chấp nhận. Hội thoại riêng, lịch sử tin, trạng thái đã đọc và cập nhật qua WebSocket. [Hướng dẫn Sprint 6](SPRINT6.md) |
 | **7 · Hoàn tất giao dịch và quản trị** | 07/11–21/11 | Hai bên xác nhận hoàn tất rồi mới đánh giá đối tác. Điểm uy tín là trung bình số sao đã nhận. Hỗ trợ báo cáo bài hoặc người dùng, xử lý báo cáo và thống kê Admin. [Hướng dẫn Sprint 7](SPRINT7.md) |
+| **8 · Kiểm thử và tối ưu backend** | 21/11–05/12 | Kiểm thử giao dịch, phân quyền API và chat. Chuẩn hóa văn bản tiếng Việt, kiểm tra đầu vào và loại bỏ truy vấn lặp ở danh sách bài đăng, đề xuất, hội thoại và tin nhắn. [Kết quả và cách kiểm tra Sprint 8](SPRINT8.md) |
 
 ## Dùng backend online
 
@@ -78,3 +79,5 @@ Swagger thử được REST. Luồng xác thực WebSocket nằm trong [hướng
 ```
 
 Khi chốt Sprint 7, 42 bài kiểm thử Maven và 32 nhóm kiểm tra tích hợp trên MySQL 8.0.46 cục bộ đã đạt. Bộ tích hợp dùng MySQL thử nghiệm riêng tại `127.0.0.1:13317`, tạo database ngẫu nhiên và nhận email qua SMTP cục bộ. Xem cách chạy trong [SPRINT6.md](SPRINT6.md#6-kiểm-chứng) và các ca nghiệp vụ mới trong [SPRINT7.md](SPRINT7.md#kiểm-thử).
+
+Sprint 8 bổ sung kiểm thử đầu vào, bảo mật chat và giới hạn số truy vấn. Bộ tích hợp hỗ trợ PostgreSQL qua `--psql`, tạo database mới với schema Supabase và dùng SMTP cục bộ. Xem lệnh chạy, kết quả và số đo hiệu năng trong [SPRINT8.md](SPRINT8.md).

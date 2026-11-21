@@ -8,6 +8,9 @@ public class ChatDtos {
     public enum MessageType { TEXT,IMAGE }
     public record Create(@Positive long itemId,@Positive long otherUserId) {}
     public record Message(@NotNull MessageType messageType,@NotBlank @Size(max=5000) String content) {
+        public Message {
+            content = com.uit.bookexchange.api.InputText.clean(content);
+        }
         public String validatedContent() {
             String value=content.trim();
             if(messageType==MessageType.IMAGE)try {

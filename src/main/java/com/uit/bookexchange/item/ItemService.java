@@ -72,19 +72,44 @@ public class ItemService {
     public Map<String,Object> detail(long id,Long user,boolean admin) {
         var r=row(id,false);
         if (!"AVAILABLE".equals(r.get("status")) && !admin && (user==null || number(r,"user_id")!=user)) throw missing();
+        return itemResponse(r,images(id),user,admin);
+    }
+    private Map<String,Object> itemResponse(Map<String,Object> r,List<Map<String,Object>> itemImages,Long user,boolean admin) {
         var result=new LinkedHashMap<String,Object>();
         String[][] columns={{"itemId","item_id"},{"userId","user_id"},{"categoryId","category_id"},{"subjectId","subject_id"},{"campusId","campus_id"},{"title","title"},{"description","description"},{"tradeType","trade_type"},{"price","price"},{"desiredExchange","desired_exchange"},{"itemCondition","item_condition"},{"conditionNote","condition_note"},{"status","status"},{"createdAt","created_at"},{"updatedAt","updated_at"}};
         for(var pair:columns) result.put(pair[0],r.get(pair[1]));
         if(admin || (user!=null && number(r,"user_id")==user)) result.put("rejectionReason",r.get("rejection_reason"));
-        result.put("images",images(id)); return result;
+        result.put("images",itemImages); return result;
     }
     public List<Map<String,Object>> images(long id) {
-        return db.query("SELECT image_id,is_thumbnail,image_position FROM ITEM_IMAGES WHERE item_id=? ORDER BY image_position",(r,n)->Map.<String,Object>of(
-            "imageId",r.getLong(1),"isThumbnail",r.getBoolean(2),"position",r.getInt(3),"url","/api/v1/items/"+id+"/images/"+r.getLong(1)+"/content"),id);
+        return imageGroups(List.of(id)).getOrDefault(id,List.of());
     }
+    private Map<Long,List<Map<String,Object>>> imageGroups(List<Long> ids) {
+        Map<Long,List<Map<String,Object>>> groups = new HashMap<>();
+        if (ids.isEmpty()) return groups;
+        String placeholders = String.join(",",Collections.nCopies(ids.size(),"?"));
+        String sql = "SELECT item_id,image_id,is_thumbnail,image_position FROM ITEM_IMAGES WHERE item_id IN ("
+            + placeholders + ") ORDER BY item_id,image_position";
+        db.query(sql, (org.springframework.jdbc.core.RowCallbackHandler) row -> {
+            long item = row.getLong("item_id");
+            long image = row.getLong("image_id");
+            groups.computeIfAbsent(item,key -> new ArrayList<>()).add(Map.of(
+                "imageId", image, "isThumbnail", row.getBoolean("is_thumbnail"),
+                "position", row.getInt("image_position"),
+                "url", "/api/v1/items/" + item + "/images/" + image + "/content"));
+        }, ids.toArray());
+        return groups;
+    }
+    private List<Map<String,Object>> pageContent(List<Map<String,Object>> rows,Long user,boolean admin) {
+        var images = imageGroups(rows.stream().map(r -> number(r,"item_id")).toList());
+        return rows.stream().map(r -> itemResponse(r,
+            images.getOrDefault(number(r,"item_id"),List.of()),user,admin)).toList();
+    }
+    @Transactional(readOnly=true)
     public Map<String,Object> search(String q,Long category,Long subject,Long university,Long campus,
         ItemRequest.TradeType type,BigDecimal min,BigDecimal max,Integer condition,int page,int size,String sort,Long owner,String status) {
         if(page<0 || page>100000 || size<1 || size>50) throw ApiException.bad("page từ 0–100000; size từ 1–50.");
+        q=com.uit.bookexchange.api.InputText.clean(q);
         if(q!=null && q.length()>200) throw ApiException.bad("Từ khóa tối đa 200 ký tự.");
         if((min!=null && min.signum()<0)||(max!=null && max.signum()<0)||(min!=null && max!=null && min.compareTo(max)>0)) throw ApiException.bad("Khoảng giá không hợp lệ.");
         if(condition!=null && (condition<0||condition>100)) throw ApiException.bad("Độ mới từ 0 đến 100.");
@@ -107,9 +132,8 @@ public class ItemService {
         if(condition!=null) {where.append(" AND i.item_condition>=?");args.add(condition);}
         long count=db.queryForObject("SELECT COUNT(*)"+where,Long.class,args.toArray());
         args.add(size);args.add((long)page*size);
-        var ids=db.queryForList("SELECT i.item_id"+where+" ORDER BY "+order+" LIMIT ? OFFSET ?",Long.class,args.toArray());
-        var content=new ArrayList<Map<String,Object>>();
-        for(long id:ids) { try { content.add(detail(id,owner,false)); } catch(ApiException e) { if(e.status!=HttpStatus.NOT_FOUND)throw e; } }
+        var rows=db.queryForList("SELECT i.*"+where+" ORDER BY "+order+" LIMIT ? OFFSET ?",args.toArray());
+        var content=pageContent(rows,owner,false);
         return Map.of("content",content,"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
     }
     @Transactional
@@ -167,10 +191,11 @@ public class ItemService {
         db.update("UPDATE ITEMS SET status=?,approved_by=?,rejection_reason=? WHERE item_id=?",approve?"AVAILABLE":"REJECTED",admin,approve?null:reason.trim(),id);
         return detail(id,admin,true);
     }
+    @Transactional(readOnly=true)
     public Object moderationQueue(long admin,int page,int size) {
         if(page<0||page>100000||size<1||size>50) throw ApiException.bad("Phân trang không hợp lệ.");
         long count=db.queryForObject("SELECT COUNT(*) FROM ITEMS WHERE status='PENDING'",Long.class);
-        var ids=db.queryForList("SELECT item_id FROM ITEMS WHERE status='PENDING' ORDER BY created_at,item_id LIMIT ? OFFSET ?",Long.class,size,(long)page*size);
-        return Map.of("content",ids.stream().map(id->detail(id,admin,true)).toList(),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
+        var rows=db.queryForList("SELECT * FROM ITEMS WHERE status='PENDING' ORDER BY created_at,item_id LIMIT ? OFFSET ?",size,(long)page*size);
+        return Map.of("content",pageContent(rows,admin,true),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
     }
 }

@@ -51,7 +51,11 @@ public class ItemController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG)
             .body(new FileSystemResource(service.content(id,imageId,user(jwt),admin(jwt))));
     }
-    public record Moderation(@NotNull Boolean approve,@Size(max=500) String reason) {}
+    public record Moderation(@NotNull Boolean approve,@Size(max=500) String reason) {
+        public Moderation {
+            reason = com.uit.bookexchange.api.InputText.clean(reason);
+        }
+    }
     @GetMapping("/api/v1/admin/items")
     public Object queue(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
         return service.moderationQueue(user(jwt),page,size);

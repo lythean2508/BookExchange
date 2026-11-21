@@ -17,7 +17,11 @@ public class ReviewController {
     }
 
     public record Create(@NotNull @Min(1) @Max(5) @Digits(integer=1, fraction=0) BigDecimal rating,
-        @Size(max=1000) String comment) {}
+        @Size(max=1000) String comment) {
+        public Create {
+            comment = com.uit.bookexchange.api.InputText.clean(comment);
+        }
+    }
 
     @PostMapping("/api/v1/exchange-requests/{requestId}/reviews")
     @ResponseStatus(HttpStatus.CREATED)

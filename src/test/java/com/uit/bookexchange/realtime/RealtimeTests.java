@@ -65,4 +65,24 @@ class RealtimeTests {
         for(String url:List.of("javascript:alert(1)","http://example.com/a","data:image/png,abc","https://name:password@example.com/a","https://example.com/a#fragment"))
             assertThrows(ApiException.class,()->new ChatDtos.Message(ChatDtos.MessageType.IMAGE,url).validatedContent());
     }
+    @Test void revokingJwtBeforePublishingClosesOnlyTheRevokedParticipant() throws Exception {
+        var sender=authenticated(1);var recipient=authenticated(2);var outsider=authenticated(3);
+        when(decoder.decode("test-token-2")).thenThrow(new JwtException("locked or changed password"));
+        TransactionSynchronizationManager.initSynchronization();
+        hub.afterCommit(Set.of(1L,2L),"MESSAGE_CREATED",Map.of("content","private"));
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        verify(sender).sendMessage(any());
+        verify(recipient,never()).sendMessage(any());
+        verify(recipient).close(CloseStatus.POLICY_VIOLATION);
+        verify(outsider,never()).sendMessage(any());
+    }
+
+    @Test void binaryFramesAndRepeatedAuthenticationCloseTheConnection() throws Exception {
+        var binary=socket("binary");hub.handleMessage(binary,new BinaryMessage(new byte[]{1}));
+        verify(binary).close(CloseStatus.NOT_ACCEPTABLE);
+        var member=authenticated(1);
+        hub.handleMessage(member,new TextMessage("{\"type\":\"AUTH\",\"accessToken\":\"test-token-1\"}"));
+        verify(member).close(CloseStatus.POLICY_VIOLATION);
+        verify(member,never()).sendMessage(any());
+    }
 }

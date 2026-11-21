@@ -246,6 +246,8 @@ with log_path.open('w', encoding='utf-8') as log:
         run_sprint6(request,sql,passed,token,other,admin,png)
         from sprint7_checks import run as run_sprint7
         run_sprint7(request,sql,passed,token,other,admin)
+        from sprint8_checks import run as run_sprint8
+        run_sprint8(request,sql,passed,token,other,admin,bool(args.psql))
         request('POST','/me/change-password',dict(currentPassword=login['password'],newPassword='Changed123!'),token)
         request('GET','/me',token=token,expected=401)
         login['password']='Changed123!'

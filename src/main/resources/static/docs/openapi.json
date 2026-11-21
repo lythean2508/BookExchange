@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "BookExchange — API Sprint 4 đến 7",
-    "version": "1.3.0",
-    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.",
+    "title": "BookExchange — API Sprint 4 đến 8",
+    "version": "1.4.0",
+    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.",
     "contact": {
       "name": "Lý Thế An"
     }
@@ -88,7 +88,7 @@
         ],
         "operationId": "register",
         "summary": "Đăng ký sinh viên",
-        "description": "Tạo MEMBER/PENDING_VERIFICATION và gửi OTP. Chọn ID trường/campus đã có trong MySQL. Không nhận role/status/trustScore từ client. Gửi email lỗi sẽ rollback tài khoản và OTP. Render dùng Brevo HTTPS, cần cấu hình API key và địa chỉ gửi đã xác minh; local dùng SMTP.",
+        "description": "Tạo MEMBER/PENDING_VERIFICATION và gửi OTP. Chọn ID trường/campus đã có trong database. Không nhận role/status/trustScore từ client. Gửi email lỗi sẽ rollback tài khoản và OTP. Render dùng Brevo HTTPS, cần cấu hình API key và địa chỉ gửi đã xác minh; local dùng SMTP.",
         "responses": {
           "201": {
             "description": "Thành công.",
