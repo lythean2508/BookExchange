@@ -1,6 +1,6 @@
 # Sprint 7 — Hoàn tất giao dịch, uy tín, báo cáo và thống kê
 
-**Backend:** Lý Thế An (24520001). **Thời gian theo đề cương:** 07/11–21/11/2026.
+**Backend:** Lý Thế An. **Thời gian theo đề cương:** 07/11–21/11/2026.
 
 Chạy `.\run.ps1` trong thư mục backend và mở [Swagger cục bộ](http://localhost:8080/docs/index.html). Có thể tải [OpenAPI JSON](src/main/resources/static/docs/openapi.json) để gửi Bình hoặc import vào công cụ kiểm thử. Backend dùng các bảng `EXCHANGE_REQUESTS`, `ITEMS`, `REVIEWS`, `USERS`, `REPORTS` và `SUBJECTS` đã có trong MySQL.
 
@@ -8,16 +8,16 @@ Chạy `.\run.ps1` trong thư mục backend và mở [Swagger cục bộ](http:/
 
 Tất cả đường dẫn dưới đây bắt đầu bằng `/api/v1` và cần `Authorization: Bearer <accessToken>`. Các đường dẫn `/admin/**` yêu cầu vai trò `ADMIN`.
 
-| Method | Đường dẫn | Dữ liệu và kết quả |
-|---|---|---|
-| PUT | `/exchange-requests/{requestId}/completion` | Không có body. Trả `200` kèm chi tiết đề xuất và trạng thái mới. |
-| POST | `/exchange-requests/{requestId}/reviews` | `{"rating":5,"comment":"Trao đổi đúng hẹn."}` → `201`. Nhận xét có thể bỏ trống. |
-| GET | `/users/{userId}/reviews?page=0&size=20` | Điểm uy tín và danh sách đánh giá nhận được, mới nhất trước. |
-| POST | `/reports` | `{"targetType":"ITEM","targetId":12,"reason":"SPAM","description":"Bài đăng lặp quảng cáo."}` → `201/OPEN`. |
-| GET | `/me/reports` | Báo cáo do tài khoản hiện tại gửi. Lọc theo `status`, có phân trang. |
-| GET | `/admin/reports` | Hàng đợi báo cáo. Lọc theo `status` và `targetType`, có phân trang. |
-| PUT | `/admin/reports/{reportId}/moderation` | `{"status":"RESOLVED","adminNote":"Đã kiểm tra nội dung."}` → `200`. |
-| GET | `/admin/dashboard?days=30&top=10` | Thống kê tổng quan và danh sách môn học phổ biến. |
+| Method | Đường dẫn                                   | Dữ liệu và kết quả                                                                                          |
+| ------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| PUT    | `/exchange-requests/{requestId}/completion` | Không có body. Trả `200` kèm chi tiết đề xuất và trạng thái mới.                                            |
+| POST   | `/exchange-requests/{requestId}/reviews`    | `{"rating":5,"comment":"Trao đổi đúng hẹn."}` → `201`. Nhận xét có thể bỏ trống.                            |
+| GET    | `/users/{userId}/reviews?page=0&size=20`    | Điểm uy tín và danh sách đánh giá nhận được, mới nhất trước.                                                |
+| POST   | `/reports`                                  | `{"targetType":"ITEM","targetId":12,"reason":"SPAM","description":"Bài đăng lặp quảng cáo."}` → `201/OPEN`. |
+| GET    | `/me/reports`                               | Báo cáo do tài khoản hiện tại gửi. Lọc theo `status`, có phân trang.                                        |
+| GET    | `/admin/reports`                            | Hàng đợi báo cáo. Lọc theo `status` và `targetType`, có phân trang.                                         |
+| PUT    | `/admin/reports/{reportId}/moderation`      | `{"status":"RESOLVED","adminNote":"Đã kiểm tra nội dung."}` → `200`.                                        |
+| GET    | `/admin/dashboard?days=30&top=10`           | Thống kê tổng quan và danh sách môn học phổ biến.                                                           |
 
 Các danh sách dùng `page` bắt đầu từ 0 và `size` từ 1 đến 50. Lỗi trả `{"message":"..."}`. Khi gặp `409`, tải lại tài nguyên để đồng bộ trạng thái.
 
