@@ -81,3 +81,7 @@ Swagger thử được REST. Luồng xác thực WebSocket nằm trong [hướng
 Khi chốt Sprint 7, 42 bài kiểm thử Maven và 32 nhóm kiểm tra tích hợp trên MySQL 8.0.46 cục bộ đã đạt. Bộ tích hợp dùng MySQL thử nghiệm riêng tại `127.0.0.1:13317`, tạo database ngẫu nhiên và nhận email qua SMTP cục bộ. Xem cách chạy trong [SPRINT6.md](SPRINT6.md#6-kiểm-chứng) và các ca nghiệp vụ mới trong [SPRINT7.md](SPRINT7.md#kiểm-thử).
 
 Sprint 8 bổ sung kiểm thử đầu vào, bảo mật chat và giới hạn số truy vấn. Bộ tích hợp hỗ trợ PostgreSQL qua `--psql`, tạo database mới với schema Supabase và dùng SMTP cục bộ. Xem lệnh chạy, kết quả và số đo hiệu năng trong [SPRINT8.md](SPRINT8.md).
+
+### Ảnh bằng chứng báo cáo
+
+Báo cáo vi phạm hỗ trợ FormData kèm tối đa 6 ảnh, 5 MB/file. Xem [hợp đồng API cho frontend và migration database](REPORT_IMAGES.md). Với database hiện có, chạy migration trước khi dùng backend mới.

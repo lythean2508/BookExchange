@@ -1,5 +1,10 @@
 # Backend online cho frontend
 
+Trước khi deploy phiên bản hỗ trợ ảnh bằng chứng báo cáo, chạy
+`database/migrations/report-images-postgres.sql` trong Supabase SQL Editor.
+Migration bổ sung bảng riêng tư `bookexchange.report_images` và giữ dữ liệu cũ.
+Xem [hướng dẫn ảnh báo cáo và FormData cho frontend](REPORT_IMAGES.md).
+
 Base URL: `https://bookexchange-api.onrender.com`.
 Swagger: `https://bookexchange-api.onrender.com/docs/index.html`.
 

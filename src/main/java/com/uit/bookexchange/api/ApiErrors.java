@@ -14,7 +14,7 @@ public class ApiErrors {
     ResponseEntity<?> tooLarge() { return ResponseEntity.status(413).body(Map.of("message","Tối đa 5 MB/ảnh và 32 MB/request.")); }
     @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
         org.springframework.web.multipart.support.MissingServletRequestPartException.class})
-    ResponseEntity<?> invalidParameter() { return ResponseEntity.badRequest().body(Map.of("message","Tham số không hợp lệ hoặc thiếu trường files.")); }
+    ResponseEntity<?> invalidParameter() { return ResponseEntity.badRequest().body(Map.of("message","Tham số không hợp lệ hoặc thiếu phần dữ liệu bắt buộc.")); }
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     ResponseEntity<?> malformed() { return ResponseEntity.badRequest().body(Map.of("message", "JSON không hợp lệ hoặc sai kiểu dữ liệu.")); }
     @ExceptionHandler(ApiException.class)

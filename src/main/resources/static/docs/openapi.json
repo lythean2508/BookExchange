@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "BookExchange — API Sprint 4 đến 8",
-    "version": "1.4.0",
-    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.",
+    "version": "1.5.0",
+    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.\nBáo cáo vi phạm hỗ trợ multipart/form-data với tối đa 6 file JPEG/PNG bằng chứng, 5 MB/file. Ảnh lưu riêng tư trong database; đọc ảnh cần JWT của người gửi hoặc ADMIN.",
     "contact": {
       "name": "Lý Thế An"
     }
@@ -2709,7 +2709,7 @@
           "Báo cáo vi phạm"
         ],
         "summary": "Báo cáo bài đăng hoặc người dùng",
-        "description": "Chỉ báo cáo bài công khai, bài trong giao dịch mình tham gia hoặc tài khoản ACTIVE. Không báo cáo chính mình, bài của mình hoặc gửi trùng báo cáo đang xử lý.",
+        "description": "Chỉ báo cáo bài công khai, bài trong giao dịch mình tham gia hoặc tài khoản ACTIVE. Không báo cáo chính mình, bài của mình hoặc gửi trùng báo cáo đang xử lý. JSON dùng khi không đính kèm ảnh. Có ảnh: chọn multipart/form-data, điền bốn trường text và tải file bằng trường files (có thể lặp tối đa 6 lần). Tạo báo cáo và lưu ảnh là một transaction.",
         "operationId": "createReport",
         "responses": {
           "201": {
@@ -2761,6 +2761,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Ảnh vượt 5 MB/file hoặc request vượt 32 MB."
           }
         },
         "requestBody": {
@@ -2769,6 +2772,58 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateReport"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targetType": {
+                    "type": "string",
+                    "enum": [
+                      "ITEM",
+                      "USER"
+                    ]
+                  },
+                  "targetId": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "example": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "SPAM",
+                      "FRAUD",
+                      "NO_SHOW",
+                      "COPYRIGHT",
+                      "INAPPROPRIATE",
+                      "OTHER"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "example": "Bài đăng lặp lại nội dung quảng cáo."
+                  },
+                  "files": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Không bắt buộc. JPEG/PNG thực, tối đa 5 MB/file và 20 megapixel; tổng request tối đa 32 MB."
+                  }
+                },
+                "required": [
+                  "targetType",
+                  "targetId",
+                  "reason",
+                  "description"
+                ]
               }
             }
           }
@@ -3140,6 +3195,71 @@
             }
           }
         ]
+      }
+    },
+    "/api/v1/reports/{reportId}/images/{imageId}": {
+      "get": {
+        "tags": [
+          "Báo cáo vi phạm"
+        ],
+        "operationId": "getReportEvidence",
+        "summary": "Tải ảnh bằng chứng (người gửi hoặc ADMIN)",
+        "description": "Ảnh JPEG riêng tư. Cần Bearer JWT, trả Cache-Control: no-store. Người dùng khác hoặc ID không khớp nhận 404.",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ảnh JPEG",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần JWT hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên hoặc không có quyền xem tài nguyên riêng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -4509,6 +4629,13 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "images": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/components/schemas/ReportImage"
+            }
           }
         }
       },
@@ -4705,6 +4832,35 @@
                 }
               }
             }
+          }
+        }
+      },
+      "ReportImage": {
+        "type": "object",
+        "properties": {
+          "imageId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "url": {
+            "type": "string",
+            "example": "/api/v1/reports/1/images/1",
+            "description": "Đường dẫn tương đối; cần Bearer JWT khi tải bằng fetch rồi tạo Blob URL."
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg"
+            ]
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

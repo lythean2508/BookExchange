@@ -3,9 +3,13 @@ package com.uit.bookexchange.moderation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 
 @RestController
 public class ReportController {
@@ -31,10 +35,28 @@ public class ReportController {
         this.service = service;
     }
 
-    @PostMapping("/api/v1/reports")
+    @PostMapping(value="/api/v1/reports", consumes=MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public Object report(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Create body) {
         return service.create(Long.parseLong(jwt.getSubject()), body);
+    }
+
+    @PostMapping(value="/api/v1/reports", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public Object reportWithImages(@AuthenticationPrincipal Jwt jwt, @Valid @ModelAttribute Create body,
+        @RequestParam(value="files", required=false) List<MultipartFile> files) {
+        return service.create(Long.parseLong(jwt.getSubject()), body, files);
+    }
+
+    @GetMapping("/api/v1/reports/{reportId}/images/{imageId}")
+    public ResponseEntity<byte[]> evidence(@AuthenticationPrincipal Jwt jwt, @PathVariable long reportId,
+        @PathVariable long imageId) {
+        byte[] content = service.evidence(reportId, imageId, Long.parseLong(jwt.getSubject()),
+            "ADMIN".equals(jwt.getClaimAsString("role")));
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+            .header("Cache-Control", "no-store")
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Content-Disposition", "inline; filename=\"evidence.jpg\"").body(content);
     }
 
     @GetMapping("/api/v1/me/reports")

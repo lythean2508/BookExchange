@@ -248,6 +248,17 @@ with log_path.open('w', encoding='utf-8') as log:
         run_sprint7(request,sql,passed,token,other,admin)
         from sprint8_checks import run as run_sprint8
         run_sprint8(request,sql,passed,token,other,admin,bool(args.psql))
+        # This uniquely named test database belongs to this run. Simulate an upgrade
+        # from the old schema and verify the additive migration is repeatable.
+        reports_before_migration = sql('SELECT COUNT(*) FROM REPORTS', True)
+        sql('DROP TABLE REPORT_IMAGES', True)
+        migration = (root/'database/migrations'/('report-images-postgres.sql' if args.psql else 'report-images-mysql.sql')).read_text(encoding='utf-8')
+        sql(migration, True)
+        sql(migration, True)
+        assert sql('SELECT COUNT(*) FROM REPORTS', True) == reports_before_migration
+        passed('Evidence migration upgrades existing reports and runs twice without data loss')
+        from report_images_checks import run as run_report_images
+        run_report_images(request,sql,passed,token,other,admin,png)
         request('POST','/me/change-password',dict(currentPassword=login['password'],newPassword='Changed123!'),token)
         request('GET','/me',token=token,expected=401)
         login['password']='Changed123!'
