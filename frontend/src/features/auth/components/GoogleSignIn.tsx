@@ -10,7 +10,7 @@ type GoogleIdentity = {
     use_fedcm_for_button: boolean;
   }) => void;
   renderButton: (parent: HTMLElement, options: {
-    theme: 'outline'; size: 'large'; text: 'signin_with' | 'continue_with'; locale: string;
+    theme: 'outline'; size: 'large'; text: 'signin_with' | 'continue_with' | 'signup_with'; locale: string;
   }) => void;
 };
 
@@ -49,10 +49,11 @@ function loadGoogle() {
   return loadingSdk;
 }
 
-export function GoogleSignIn({ onCredential, disabled, linking = false }: {
+export function GoogleSignIn({ onCredential, disabled, linking = false, signup = false }: {
   onCredential: (input: GoogleCredential) => Promise<unknown>;
   disabled?: boolean;
   linking?: boolean;
+  signup?: boolean;
 }) {
   const button = useRef<HTMLDivElement>(null);
   const handler = useRef(onCredential);
@@ -100,7 +101,8 @@ export function GoogleSignIn({ onCredential, disabled, linking = false }: {
           },
         });
         google.renderButton(parent, {
-          theme: 'outline', size: 'large', text: linking ? 'continue_with' : 'signin_with', locale: 'vi',
+          theme: 'outline', size: 'large',
+          text: signup ? 'signup_with' : linking ? 'continue_with' : 'signin_with', locale: 'vi',
         });
         setStatus('ready');
       } catch {
@@ -112,7 +114,7 @@ export function GoogleSignIn({ onCredential, disabled, linking = false }: {
       active = false;
       parent.replaceChildren();
     };
-  }, [attempt, linking]);
+  }, [attempt, linking, signup]);
 
   return (
     <div hidden={status === 'hidden'} className="flex flex-col items-center gap-2">

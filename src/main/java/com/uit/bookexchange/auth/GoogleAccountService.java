@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.uit.bookexchange.api.ApiException;
+import com.uit.bookexchange.auth.AuthDtos.GoogleRegister;
 import com.uit.bookexchange.user.UserStore;
 
 @Service
@@ -15,15 +16,21 @@ class GoogleAccountService {
     private final UserStore users;
     private final TokenService tokens;
     private final GoogleIdentity google;
+    private final AuthService auth;
+    private final GoogleRegistrationTickets registrations;
 
-    GoogleAccountService(JdbcTemplate db, UserStore users, TokenService tokens, GoogleIdentity google) {
+    GoogleAccountService(JdbcTemplate db, UserStore users, TokenService tokens, GoogleIdentity google,
+        AuthService auth, GoogleRegistrationTickets registrations) {
         this.db = db;
         this.users = users;
         this.tokens = tokens;
         this.google = google;
+        this.auth = auth;
+        this.registrations = registrations;
     }
 
     record Status(boolean enabled, boolean linked) {}
+    record Verification(String verificationEmail) {}
 
     Status status(long userId) {
         boolean linked = !db.queryForList("SELECT google_subject FROM USER_GOOGLE_ACCOUNTS WHERE user_id=?",
@@ -32,12 +39,12 @@ class GoogleAccountService {
     }
 
     @Transactional
-    public TokenService.Token login(GoogleIdentity.Account account) {
+    public Object login(GoogleIdentity.Account account) {
         var ids = db.queryForList("SELECT user_id FROM USER_GOOGLE_ACCOUNTS WHERE google_subject=?",
             Long.class, account.subject());
         if (ids.isEmpty()) {
-            throw new ApiException(HttpStatus.FORBIDDEN,
-                "Google chưa được liên kết. Đăng nhập bằng email rồi vào Hồ sơ & bảo mật để liên kết.");
+            requireNewEmail(account.email());
+            return registrations.issue(account);
         }
         long userId = ids.getFirst();
         lockUser(userId);
@@ -47,9 +54,38 @@ class GoogleAccountService {
         if (remaining.isEmpty()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Liên kết Google đã thay đổi. Vui lòng thử lại.");
         }
-        var user = activeUser(userId);
+        var user = users.byId(userId).orElseThrow(ApiException::unauthorized);
         checkEmail(user, account);
+        if ("PENDING_VERIFICATION".equals(user.status())) {
+            return new Verification(user.email());
+        }
+        requireActive(user);
         return tokens.issue(user);
+    }
+
+    @Transactional
+    public Object register(GoogleIdentity.Account account, GoogleRegister registration) {
+        requireNewEmail(account.email());
+        try {
+            var user = auth.createGoogleMember(account, registration);
+            db.update("INSERT INTO USER_GOOGLE_ACCOUNTS(user_id,google_subject) VALUES(?,?)",
+                user.id(), account.subject());
+            if ("PENDING_VERIFICATION".equals(user.status())) {
+                auth.requestOtp(account.email(), "VERIFY_EMAIL");
+                return new Verification(account.email());
+            }
+            return tokens.issue(user);
+        } catch (DuplicateKeyException ex) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "Email, mã sinh viên hoặc tài khoản Google đã được sử dụng.");
+        }
+    }
+
+    private void requireNewEmail(String email) {
+        if (users.byEmail(email).isPresent()) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                "Email đã có tài khoản UniPass. Hãy đăng nhập vào tài khoản đó rồi liên kết Google trong Hồ sơ & bảo mật.");
+        }
     }
 
     @Transactional
@@ -73,6 +109,10 @@ class GoogleAccountService {
     @Transactional
     public Status unlink(long userId) {
         lockUser(userId);
+        var user = users.byId(userId).orElseThrow(ApiException::unauthorized);
+        if (!AuthService.hasPassword(user)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Hãy đặt mật khẩu qua Quên mật khẩu trước khi hủy liên kết Google.");
+        }
         db.update("DELETE FROM USER_GOOGLE_ACCOUNTS WHERE user_id=?", userId);
         return new Status(google.enabled(), false);
     }
@@ -83,10 +123,14 @@ class GoogleAccountService {
 
     private UserStore.User activeUser(long id) {
         var user = users.byId(id).orElseThrow(ApiException::unauthorized);
+        requireActive(user);
+        return user;
+    }
+
+    private void requireActive(UserStore.User user) {
         if (!"ACTIVE".equals(user.status())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Tài khoản chưa xác minh hoặc đã bị khóa.");
         }
-        return user;
     }
 
     private void checkEmail(UserStore.User user, GoogleIdentity.Account account) {

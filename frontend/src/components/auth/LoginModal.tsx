@@ -1,4 +1,4 @@
-import { GoogleSignIn } from '@/features/auth/components/GoogleSignIn';
+import { GoogleEntry } from '@/features/auth/components/GoogleEntry';
 import type { AuthTokenResponse } from '@/features/auth/types';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -19,7 +19,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const isLoading = loginMutation.isPending;
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const isLoading = loginMutation.isPending || googleBusy;
 
   const modalRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -121,7 +122,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[440px] sm:max-w-[460px] bg-white rounded-[20px] border border-[#EFE6DC] shadow-[0_12px_36px_rgba(45,36,30,0.18)] p-6 sm:p-8 animate-in zoom-in-95 duration-200 ease-out"
+        className="relative w-full max-w-[440px] sm:max-w-[460px] max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white rounded-[20px] border border-[#EFE6DC] shadow-[0_12px_36px_rgba(45,36,30,0.18)] p-6 sm:p-8 animate-in zoom-in-95 duration-200 ease-out"
       >
         {/* Nút đóng (Close Button ở góc trên bên phải) */}
         <button
@@ -234,15 +235,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           </button>
         </form>
 
-        <GoogleSignIn disabled={isLoading} onCredential={async input => {
-        setErrorMessage(null);
-        try {
-          const { data } = await loginMutation.mutateAsync({ ...input });
-          completeLogin(data);
-        } catch (error) {
-          setErrorMessage(error instanceof Error ? error.message : (error as { message?: string })?.message || 'Đăng nhập Google không thành công.');
-        }
-      }} />
+        <GoogleEntry disabled={loginMutation.isPending} onBusyChange={setGoogleBusy} onComplete={completeLogin} />
 
         {/* Footer Text */}
         <p className="text-center text-[13px] text-[#786D65] mt-6">

@@ -36,6 +36,23 @@ export interface GoogleChallenge {
   nonce: string | null;
 }
 
+export interface GoogleRegistrationOffer {
+  registrationToken: string;
+  email: string;
+  fullName: string;
+}
+
+export interface GoogleRegisterRequest {
+  registrationToken: string;
+  fullName: string;
+  studentCode: string;
+  universityId: number;
+  campusId: number;
+  acceptedTerms: boolean;
+}
+
+export type GoogleAuthResponse = AuthTokenResponse | GoogleRegistrationOffer | { verificationEmail: string };
+
 export interface GoogleAccountStatus {
   enabled: boolean;
   linked: boolean;

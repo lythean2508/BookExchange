@@ -7,6 +7,7 @@ interface LocationState {
   email?: string;
   fullName?: string;
   isResetPassword?: boolean;
+  googleRegistration?: boolean;
 }
 
 export const VerifyOtp: React.FC = () => {
@@ -20,9 +21,11 @@ export const VerifyOtp: React.FC = () => {
       email={state.email}
       fullName={state.fullName || 'Sinh viên UniPass'}
       isResetPassword={Boolean(state.isResetPassword)}
-      onBackToRegister={() =>
-        navigate(state.isResetPassword ? ROUTES.AUTH.FORGOT_PASSWORD : ROUTES.AUTH.REGISTER)
-      }
+      backButtonLabel={state.googleRegistration ? 'Về trang đăng nhập' : undefined}
+      onBackToRegister={() => {
+        if (state.googleRegistration) navigate(ROUTES.AUTH.LOGIN);
+        else navigate(state.isResetPassword ? ROUTES.AUTH.FORGOT_PASSWORD : ROUTES.AUTH.REGISTER);
+      }}
     />
   );
 };

@@ -10,15 +10,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.uit.bookexchange.auth.AuthDtos.GoogleRegister;
 
 @RestController
 class GoogleAuthController {
     private final GoogleIdentity google;
     private final GoogleAccountService accounts;
+    private final GoogleRegistrationTickets registrations;
 
-    GoogleAuthController(GoogleIdentity google, GoogleAccountService accounts) {
+    GoogleAuthController(GoogleIdentity google, GoogleAccountService accounts, GoogleRegistrationTickets registrations) {
         this.google = google;
         this.accounts = accounts;
+        this.registrations = registrations;
     }
 
     record Credential(@NotBlank @Size(max = 8192) String credential,
@@ -30,9 +33,17 @@ class GoogleAuthController {
     }
 
     @PostMapping(value = "/api/v1/auth/google", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TokenService.Token> login(@Valid @RequestBody Credential input) {
+    ResponseEntity<Object> login(@Valid @RequestBody Credential input) {
         var account = google.verify(input.credential(), input.nonce());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(accounts.login(account));
+    }
+
+    @PostMapping(value = "/api/v1/auth/google/register", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Object> register(@Valid @RequestBody GoogleRegister input) {
+        var account = registrations.read(input.registrationToken());
+        Object result = accounts.register(account, input);
+        registrations.finish(input.registrationToken());
+        return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(result);
     }
 
     @GetMapping("/api/v1/me/google")

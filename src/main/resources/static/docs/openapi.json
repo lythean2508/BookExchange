@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "BookExchange — API Sprint 4 đến 8",
-    "version": "1.8.0",
-    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.\nBáo cáo vi phạm hỗ trợ multipart/form-data với tối đa 6 file JPEG/PNG bằng chứng, 5 MB/file. Ảnh lưu riêng tư trong database; đọc ảnh cần JWT của người gửi hoặc ADMIN.\n\nBản 1.7.0 bổ sung quản lý tài khoản/danh mục, nhật ký Admin, thông báo có idempotency, Geoapify/điểm hẹn và ảnh chat; ảnh bài đăng mới lưu bền vững trong database.\nBản 1.8.0 bổ sung đăng nhập Google cho tài khoản đã liên kết và quản lý ảnh đại diện.",
+    "version": "1.9.0",
+    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.\nBáo cáo vi phạm hỗ trợ multipart/form-data với tối đa 6 file JPEG/PNG bằng chứng, 5 MB/file. Ảnh lưu riêng tư trong database; đọc ảnh cần JWT của người gửi hoặc ADMIN.\n\nBản 1.7.0 bổ sung quản lý tài khoản/danh mục, nhật ký Admin, thông báo có idempotency, Geoapify/điểm hẹn và ảnh chat; ảnh bài đăng mới lưu bền vững trong database.\nBản 1.8.0 bổ sung đăng nhập Google cho tài khoản đã liên kết và quản lý ảnh đại diện.\nBản 1.9.0 mở đăng ký tài khoản mới trực tiếp qua Google.",
     "contact": {
       "name": "Lý Thế An"
     }
@@ -7916,16 +7916,26 @@
         "tags": [
           "Xác thực"
         ],
-        "summary": "Đăng nhập bằng tài khoản Google đã liên kết",
+        "summary": "Đăng nhập bằng Google hoặc bắt đầu đăng ký",
         "operationId": "loginGoogle",
         "security": [],
         "responses": {
           "200": {
-            "description": "Thành công",
+            "description": "Phiên UniPass, yêu cầu điền hồ sơ mới hoặc xác minh OTP cho tài khoản đang chờ.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Token"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Token"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GoogleRegistrationOffer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GoogleVerificationRequired"
+                    }
+                  ]
                 }
               }
             }
@@ -7937,7 +7947,7 @@
             "description": "Google chưa được cấu hình."
           },
           "403": {
-            "description": "Chưa liên kết hoặc tài khoản không hợp lệ."
+            "description": "Email đã có tài khoản chưa liên kết, tài khoản bị khóa hoặc email Google không khớp."
           },
           "429": {
             "description": "Quá nhiều yêu cầu xác thực."
@@ -8056,6 +8066,9 @@
           },
           "401": {
             "description": "Cần đăng nhập."
+          },
+          "409": {
+            "description": "Tài khoản chỉ dùng Google cần đặt mật khẩu qua luồng Quên mật khẩu trước khi hủy liên kết."
           }
         }
       }
@@ -8186,6 +8199,64 @@
             }
           }
         ]
+      }
+    },
+    "/api/v1/auth/google/register": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "summary": "Hoàn tất đăng ký Google cho thành viên mới",
+        "operationId": "registerGoogle",
+        "security": [],
+        "description": "Tạo MEMBER từ phiên xác thực Google. Nếu địa chỉ do Google quản lý, trả phiên ngay. Địa chỉ email khác xác minh OTP trước khi đăng nhập.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleRegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Token"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GoogleVerificationRequired"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Thông tin không hợp lệ hoặc trường và cơ sở không khớp."
+          },
+          "403": {
+            "description": "Email đã có tài khoản UniPass."
+          },
+          "409": {
+            "description": "Email, MSSV hoặc tài khoản Google đã được sử dụng."
+          },
+          "410": {
+            "description": "Phiên đăng ký hết hạn hoặc đã dùng."
+          },
+          "429": {
+            "description": "Quá nhiều yêu cầu xác thực."
+          },
+          "503": {
+            "description": "Thiếu cấu hình đăng ký hoặc không gửi được OTP."
+          }
+        }
       }
     }
   },
@@ -10919,6 +10990,83 @@
           },
           "linked": {
             "type": "boolean"
+          }
+        }
+      },
+      "GoogleRegistrationOffer": {
+        "type": "object",
+        "required": [
+          "registrationToken",
+          "email",
+          "fullName"
+        ],
+        "properties": {
+          "registrationToken": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Phiên điền hồ sơ có hiệu lực 10 phút, gắn với Google ID token đã xác minh."
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "fullName": {
+            "type": "string"
+          }
+        }
+      },
+      "GoogleVerificationRequired": {
+        "type": "object",
+        "required": [
+          "verificationEmail"
+        ],
+        "properties": {
+          "verificationEmail": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "GoogleRegisterRequest": {
+        "type": "object",
+        "required": [
+          "registrationToken",
+          "fullName",
+          "studentCode",
+          "universityId",
+          "campusId",
+          "acceptedTerms"
+        ],
+        "properties": {
+          "registrationToken": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "studentCode": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 30
+          },
+          "universityId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "campusId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "acceptedTerms": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       }

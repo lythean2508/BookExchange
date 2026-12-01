@@ -58,7 +58,8 @@ class GoogleIdentity {
             && (azp == null || clientId.equals(azp))
             && jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(Instant.now())
             && jwt.getSubject() != null && !jwt.getSubject().isBlank() && jwt.getSubject().length() <= 255
-            && email != null && !email.isBlank() && Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
+            && email != null && email.length() <= 254 && email.matches("[^@\\s]+@[^@\\s]+")
+            && Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
             return OAuth2TokenValidatorResult.success();
         }
         return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
@@ -69,7 +70,15 @@ class GoogleIdentity {
     }
 
     record Challenge(String clientId, String nonce) {}
-    record Account(String subject, String email) {}
+    record Account(String subject, String email, String name, boolean googleManagedEmail) {}
+
+    static Account accountFrom(Jwt jwt) {
+        String email = AuthService.email(jwt.getClaimAsString("email"));
+        String domain = jwt.getClaimAsString("hd");
+        boolean managed = email.endsWith("@gmail.com") || (domain != null && !domain.isBlank());
+        String name = jwt.getClaimAsString("name");
+        return new Account(jwt.getSubject(), email, name == null || name.length() > 100 ? "" : name, managed);
+    }
 
     synchronized Challenge challenge() {
         if (!enabled()) return new Challenge(null, null);
@@ -104,6 +113,6 @@ class GoogleIdentity {
         if (!Secrets.same(nonce, jwt.getClaimAsString("nonce"))) {
             throw ApiException.bad("Phiên xác thực Google không hợp lệ.");
         }
-        return new Account(jwt.getSubject(), AuthService.email(jwt.getClaimAsString("email")));
+        return accountFrom(jwt);
     }
 }

@@ -3,6 +3,17 @@ package com.uit.bookexchange.auth;
 import jakarta.validation.constraints.*;
 
 public class AuthDtos {
+    public record GoogleRegister(
+        @NotBlank @Size(max=36) String registrationToken,
+        @NotBlank @Size(min=2,max=100) String fullName,
+        @NotBlank @Size(min=4,max=30) String studentCode,
+        @Positive long universityId, @Positive long campusId,
+        @AssertTrue boolean acceptedTerms) {
+        public GoogleRegister {
+            fullName = com.uit.bookexchange.api.InputText.clean(fullName);
+            studentCode = com.uit.bookexchange.api.InputText.clean(studentCode);
+        }
+    }
     public record Register(@NotBlank @Email @Size(max=254) String email,
         @NotBlank @Size(min=10,max=72) String password,
         @NotBlank @Size(max=100) String fullName, @NotBlank @Size(max=30) String studentCode,

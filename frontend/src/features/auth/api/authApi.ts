@@ -12,13 +12,17 @@ import {
   GoogleCredential,
   GoogleChallenge,
   GoogleAccountStatus,
+  GoogleAuthResponse,
+  GoogleRegisterRequest,
 } from '../types';
 
 export const authApi = {
   googleChallenge: (): Promise<ApiResponse<GoogleChallenge>> =>
     axiosClient.post('/auth/google/challenge'),
-  loginGoogle: (input: GoogleCredential): Promise<ApiResponse<AuthTokenResponse>> =>
+  loginGoogle: (input: GoogleCredential): Promise<ApiResponse<GoogleAuthResponse>> =>
     axiosClient.post('/auth/google', input),
+  registerGoogle: (input: GoogleRegisterRequest): Promise<ApiResponse<GoogleAuthResponse>> =>
+    axiosClient.post('/auth/google/register', input),
   googleStatus: (): Promise<ApiResponse<GoogleAccountStatus>> =>
     axiosClient.get('/me/google'),
   linkGoogle: (input: GoogleCredential): Promise<ApiResponse<GoogleAccountStatus>> =>

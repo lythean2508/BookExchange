@@ -17,6 +17,7 @@ import com.uit.bookexchange.auth.AuthDtos.*;
 
 @Service
 public class AuthService {
+    private static final String GOOGLE_ONLY_PASSWORD = "{GOOGLE_ONLY}";
     private final JdbcTemplate db;
     private final UserStore users;
     private final PasswordEncoder passwords;
@@ -35,19 +36,38 @@ public class AuthService {
     public static String email(String input) { return input.trim().toLowerCase(Locale.ROOT); }
     @Transactional
     public void register(Register r) {
-        Secrets.validatePassword(r.password()); users.validateSchool(r.universityId(),r.campusId());
+        Secrets.validatePassword(r.password());
         String email=email(r.email());
-        emailPolicy.validate(r.universityId(),email);
+        createMember(email, r.fullName(), r.studentCode(), r.universityId(), r.campusId(),
+            () -> passwords.encode(r.password()), "PENDING_VERIFICATION");
+        issueOtp(email,"VERIFY_EMAIL");
+    }
+
+    @Transactional
+    public UserStore.User createGoogleMember(GoogleIdentity.Account account, GoogleRegister r) {
+        String status = account.googleManagedEmail() ? "ACTIVE" : "PENDING_VERIFICATION";
+        createMember(account.email(), r.fullName(), r.studentCode(), r.universityId(), r.campusId(),
+            () -> GOOGLE_ONLY_PASSWORD, status);
+        return users.byEmail(account.email()).orElseThrow();
+    }
+
+    static boolean hasPassword(UserStore.User user) {
+        return !GOOGLE_ONLY_PASSWORD.equals(user.password());
+    }
+
+    private void createMember(String email, String fullName, String studentCode, long universityId, Long campusId,
+        java.util.function.Supplier<String> password, String status) {
+        users.validateSchool(universityId, campusId);
+        emailPolicy.validate(universityId,email);
         if (users.byEmail(email).isPresent()) throw new ApiException(HttpStatus.CONFLICT,"Email đã được sử dụng.");
         var roles=db.queryForList("SELECT role_id FROM ROLES WHERE role_name='MEMBER'",Long.class);
         if (roles.isEmpty()) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"Chưa khởi tạo vai trò MEMBER trong cơ sở dữ liệu.");
-        db.update("INSERT INTO USERS(role_id,university_id,campus_id,student_code,full_name,email,password,status) VALUES(?,?,?,?,?,?,?,'PENDING_VERIFICATION')",
-            roles.getFirst(),r.universityId(),r.campusId(),r.studentCode().trim(),r.fullName().trim(),email,passwords.encode(r.password()));
-        issueOtp(email,"VERIFY_EMAIL");
+        db.update("INSERT INTO USERS(role_id,university_id,campus_id,student_code,full_name,email,password,status) VALUES(?,?,?,?,?,?,?,?)",
+            roles.getFirst(), universityId, campusId, studentCode.trim(), fullName.trim(), email, password.get(), status);
     }
     public TokenService.Token login(Login r) {
         var user=users.byEmail(email(r.email())).orElseThrow(ApiException::unauthorized);
-        if (!passwords.matches(r.password(),user.password())) throw ApiException.unauthorized();
+        if (!hasPassword(user) || !passwords.matches(r.password(),user.password())) throw ApiException.unauthorized();
         if (!"ACTIVE".equals(user.status())) throw new ApiException(HttpStatus.FORBIDDEN,"Tài khoản chưa xác minh hoặc đã bị khóa.");
         return tokens.issue(user);
     }
@@ -117,6 +137,7 @@ public class AuthService {
         Secrets.validatePassword(r.newPassword());
         db.queryForList("SELECT user_id FROM USERS WHERE user_id=? FOR UPDATE",Long.class,id);
         var user=users.byId(id).orElseThrow(ApiException::unauthorized);
+        if (!hasPassword(user)) throw ApiException.bad("Tài khoản dùng Google. Dùng Quên mật khẩu để đặt mật khẩu lần đầu.");
         if (!passwords.matches(r.currentPassword(),user.password())) throw ApiException.unauthorized();
         db.update("UPDATE USERS SET password=? WHERE user_id=?",passwords.encode(r.newPassword()),id);
         db.update("DELETE FROM ACCOUNT_TOKENS WHERE email=? AND otp_type='RESET_PASSWORD'",user.email());

@@ -22,6 +22,7 @@ import {
 } from '@/utils/validators';
 import { useRegister } from '../hooks/useRegister';
 import { RegisterPageProps } from '../types';
+import { GoogleEntry } from '../components/GoogleEntry';
 
 export const RegisterPage: React.FC<RegisterPageProps> = ({
   onNavigateLogin,
@@ -47,7 +48,8 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const isLoading = registerMutation.isPending;
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const isLoading = registerMutation.isPending || googleBusy;
 
   // 3. Derived validations & live checks
   const isNameValid = useMemo(() => fullName.trim().length >= 2, [fullName]);
@@ -216,6 +218,9 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
       </div>
 
       {/* Banner báo lỗi tổng thể nếu có */}
+      <GoogleEntry signup disabled={registerMutation.isPending} onBusyChange={setGoogleBusy}
+        onComplete={session => navigate(session.user?.role === 'ADMIN' ? ROUTES.ADMIN.DASHBOARD : ROUTES.HOME)} />
+
       {formError && (
         <div className="p-2.5 rounded-[12px] bg-red-50 border border-red-200 text-red-600 text-xs font-medium flex items-center gap-2 animate-in fade-in">
           <AlertCircle className="w-4 h-4 shrink-0" />

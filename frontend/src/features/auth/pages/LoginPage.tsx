@@ -1,4 +1,4 @@
-import { GoogleSignIn } from '@/features/auth/components/GoogleSignIn';
+import { GoogleEntry } from '@/features/auth/components/GoogleEntry';
 import type { AuthTokenResponse } from '@/features/auth/types';
 import { AuthShell } from '@/layouts/AuthLayout/AuthShell';
 import React, { useState } from 'react';
@@ -39,7 +39,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const isLoading = loginMutation.isPending;
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const isLoading = loginMutation.isPending || googleBusy;
 
   const handleReturnHome = () => {
     if (onBackToHome) {
@@ -242,15 +243,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </button>
       </form>
 
-      <GoogleSignIn disabled={isLoading} onCredential={async input => {
-        setErrorMessage(null);
-        try {
-          const { data } = await loginMutation.mutateAsync({ ...input, rememberMe });
-          completeLogin(data);
-        } catch (error) {
-          setErrorMessage(error instanceof Error ? error.message : (error as { message?: string })?.message || 'Đăng nhập Google không thành công.');
-        }
-      }} />
+      <GoogleEntry disabled={loginMutation.isPending} rememberMe={rememberMe}
+        onBusyChange={setGoogleBusy} onComplete={completeLogin} />
 
       {/* 7. Banner Nhắc nhở An toàn Sinh viên */}
       <div className="w-full p-3.5 bg-[#FDF3E1] rounded-xl flex items-start gap-3 border border-[#F5D7B2]/60 mt-1">
