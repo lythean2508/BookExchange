@@ -880,3 +880,4 @@ export interface AdminAuditDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
+export * from './management';

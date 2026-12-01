@@ -1,45 +1,36 @@
-import { STORAGE_KEYS } from '@/constants/storage';
+import { STORAGE_KEYS } from '../constants/storage.ts';
 
+export const createTokenStorage = (persistent: Storage, session: Storage) => {
+  const read = (key: string) => session.getItem(key) ?? persistent.getItem(key);
+  const clearTokens = () => {
+    for (const storage of [persistent, session])
+      for (const key of Object.values(STORAGE_KEYS)) storage.removeItem(key);
+  };
+  return {
+    getAccessToken: () => read(STORAGE_KEYS.ACCESS_TOKEN),
+    getRefreshToken: () => read(STORAGE_KEYS.REFRESH_TOKEN),
+    setAccessToken: (token: string, rememberMe?: boolean) => {
+      const remember = rememberMe ?? !session.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+      clearTokens();
+      (remember ? persistent : session).setItem(STORAGE_KEYS.ACCESS_TOKEN, token);
+    },
+    setRefreshToken: (token: string) => {
+      (session.getItem(STORAGE_KEYS.ACCESS_TOKEN) ? session : persistent).setItem(STORAGE_KEYS.REFRESH_TOKEN, token);
+    },
+    setUser: (user: unknown) => {
+      (session.getItem(STORAGE_KEYS.ACCESS_TOKEN) ? session : persistent).setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+    },
+    clearTokens,
+  };
+};
+
+// Access browser storage lazily; importing this module never reads a token.
+const stores = () => createTokenStorage(localStorage, sessionStorage);
 export const tokenStorage = {
-  getAccessToken: (): string | null => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
-    } catch {
-      return null;
-    }
-  },
-
-  setAccessToken: (token: string): void => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, token);
-    } catch (e) {
-      console.error('Failed to store access token', e);
-    }
-  },
-
-  getRefreshToken: (): string | null => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-    } catch {
-      return null;
-    }
-  },
-
-  setRefreshToken: (token: string): void => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, token);
-    } catch (e) {
-      console.error('Failed to store refresh token', e);
-    }
-  },
-
-  clearTokens: (): void => {
-    try {
-      localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-      localStorage.removeItem(STORAGE_KEYS.USER);
-    } catch (e) {
-      console.error('Failed to clear tokens', e);
-    }
-  },
+  getAccessToken: () => { try { return stores().getAccessToken(); } catch { return null; } },
+  getRefreshToken: () => { try { return stores().getRefreshToken(); } catch { return null; } },
+  setAccessToken: (token: string, rememberMe?: boolean) => stores().setAccessToken(token, rememberMe),
+  setRefreshToken: (token: string) => stores().setRefreshToken(token),
+  setUser: (user: unknown) => stores().setUser(user),
+  clearTokens: () => { try { stores().clearTokens(); } catch { /* Browser storage may be blocked. */ } },
 };

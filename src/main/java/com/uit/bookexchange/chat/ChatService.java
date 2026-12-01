@@ -17,12 +17,14 @@ import com.uit.bookexchange.chat.ChatDtos.*;
 public class ChatService {
     private static final String CONVERSATION_FIELDS="""
         SELECT c.*,u.user_id AS other_user_id,u.full_name AS other_full_name,u.avatar AS other_avatar,
-            i.title AS item_title,i.status AS item_status,
+            i.title AS item_title,i.status AS item_status,i.trade_type AS item_trade_type,
+            lm.content AS last_message_content,lm.message_type AS last_message_type,
             (SELECT COUNT(*) FROM MESSAGES m WHERE m.conversation_id=c.conversation_id
                 AND m.sender_id<>? AND m.is_read=FALSE) AS unread_count
         FROM CONVERSATIONS c
         JOIN USERS u ON u.user_id=CASE WHEN c.user_one_id=? THEN c.user_two_id ELSE c.user_one_id END
         JOIN ITEMS i ON i.item_id=c.item_id
+        LEFT JOIN MESSAGES lm ON lm.message_id=(SELECT MAX(latest.message_id) FROM MESSAGES latest WHERE latest.conversation_id=c.conversation_id)
         """;
     private final JdbcTemplate db;private final TradeGuard guard;
     private final WriteTransactions tx;private final RealtimeHub events;
@@ -68,6 +70,9 @@ public class ChatService {
         result.put("userOneId", r.get("user_one_id"));
         result.put("userTwoId", r.get("user_two_id"));
         result.put("lastMessageAt", time(r.get("last_message_at")));
+        result.put("lastMessageContent",r.get("last_message_content"));
+        result.put("lastMessageType",r.get("last_message_type"));
+        result.put("tradeType",r.get("item_trade_type"));
         var other = new LinkedHashMap<String,Object>();
         other.put("userId", r.get("other_user_id"));
         other.put("fullName", r.get("other_full_name"));

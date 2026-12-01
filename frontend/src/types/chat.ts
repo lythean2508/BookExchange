@@ -58,6 +58,7 @@ export interface MessageDropdownProps {
 }
 
 export interface FloatingChatWindowProps {
+  onSendImage: (file: File) => Promise<boolean>;
   isOpen: boolean;
   onClose: () => void;
   conversation: ConversationItem;
@@ -67,7 +68,7 @@ export interface FloatingChatWindowProps {
     content: string,
     type?: ChatMessageType,
     attachment?: ChatMessageAttachment
-  ) => void;
+  ) => Promise<boolean>;
   onScheduleMeetup?: () => void;
   className?: string;
 }
@@ -88,6 +89,7 @@ export interface OpenChatWithPartnerParams {
 }
 
 export interface ChatContextType {
+  sendImage: (file: File) => Promise<boolean>;
   conversations: ConversationItem[];
   messagesMap: Record<number, ChatMessage[]>;
   activeConversation: ConversationItem;
@@ -103,7 +105,7 @@ export interface ChatContextType {
     content: string,
     type?: ChatMessageType,
     attachment?: ChatMessageAttachment
-  ) => void;
+  ) => Promise<boolean>;
   scheduleMeetup: () => void;
   openChatWithPartner: (params: OpenChatWithPartnerParams) => void;
 }

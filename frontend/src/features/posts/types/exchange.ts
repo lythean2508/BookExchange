@@ -54,6 +54,8 @@ export interface ExchangeRequest {
   updatedAt?: string;
   completedAt?: string | null;
   reviewScore?: number | null;
+  senderReviewScore?: number | null;
+  receiverReviewScore?: number | null;
   reviewComment?: string | null;
   targetItem?: ExchangeItemDTO;
   offeredItem?: ExchangeItemDTO | null;

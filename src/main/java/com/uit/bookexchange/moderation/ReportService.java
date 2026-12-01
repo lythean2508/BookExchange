@@ -18,6 +18,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class ReportService {
+    @org.springframework.beans.factory.annotation.Autowired private com.uit.bookexchange.admin.AdminAuditService audit;
+    @org.springframework.beans.factory.annotation.Autowired private com.uit.bookexchange.notification.NotificationService notifications;
+
     private static final String FIELDS = """
         SELECT r.report_id AS "reportId", r.target_type AS "targetType", r.target_id AS "targetId",
             r.reason, r.description, r.status, r.created_at AS "createdAt", r.updated_at AS "updatedAt"
@@ -166,6 +169,9 @@ public class ReportService {
                 throw new ApiException(HttpStatus.CONFLICT, "Báo cáo đã được kết thúc.");
             db.update("UPDATE REPORTS SET status=?,resolved_by=?,admin_note=? WHERE report_id=?",
                 body.status().name(), admin, note, reportId);
+            audit.record(admin,"REPORT_"+body.status().name(),"REPORT",reportId,note==null?"Tiếp nhận báo cáo.":note);
+            long reporter=db.queryForObject("SELECT reporter_id FROM REPORTS WHERE report_id=?",Long.class,reportId);
+            notifications.send(reporter,"Báo cáo đã được cập nhật","Báo cáo #"+reportId+" chuyển sang trạng thái "+body.status().name()+".","REPORT",reportId);
             return detail(reportId, true);
         });
     }

@@ -42,8 +42,8 @@ export const MyReportsPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#FAF6F0] flex flex-col items-center py-6 px-4 md:px-8 font-body">
-      <div className="w-full max-w-[1180px] flex flex-col gap-5">
+    <div className="page-stack">
+      <div className="page-stack">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"

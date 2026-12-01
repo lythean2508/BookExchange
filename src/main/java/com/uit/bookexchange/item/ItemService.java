@@ -14,9 +14,15 @@ import static com.uit.bookexchange.api.SqlSupport.insert;
 
 @Service
 public class ItemService {
+    private com.uit.bookexchange.admin.AdminAuditService audit;
+    private com.uit.bookexchange.notification.NotificationService notifications;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setBackendServices(com.uit.bookexchange.admin.AdminAuditService audit,
+        com.uit.bookexchange.notification.NotificationService notifications) {this.audit=audit;this.notifications=notifications;}
+
     // Public display metadata is joined in the page query; never include private email/student code.
     private static final String DISPLAY_COLUMNS = """
-        i.*,u.full_name AS owner_name,u.trust_score AS owner_score,u.avatar AS owner_avatar,
+        i.*,u.full_name AS owner_name,u.trust_score AS owner_score,u.avatar AS owner_avatar,u.status AS owner_status,
         c.campus_name AS campus_name,c.university_id AS university_id,
         v.university_name AS university_name,cat.category_name AS category_name,
         s.subject_code AS subject_code,s.subject_name AS subject_name
@@ -86,7 +92,11 @@ public class ItemService {
         var rows=db.queryForList("SELECT "+DISPLAY_COLUMNS+DISPLAY_FROM+" WHERE i.item_id=?",id);
         if(rows.isEmpty())throw missing();
         var r=rows.getFirst();
-        if (!"AVAILABLE".equals(r.get("status")) && !admin && (user==null || number(r,"user_id")!=user)) throw missing();
+        boolean publicItem="AVAILABLE".equals(r.get("status"))&&"ACTIVE".equals(r.get("owner_status"));
+        if(!publicItem&&!admin&&(user==null||number(r,"user_id")!=user)) {
+            long participant=user==null?0:db.queryForObject("SELECT COUNT(*) FROM EXCHANGE_REQUESTS WHERE (target_item_id=? OR offered_item_id=?) AND (sender_id=? OR receiver_id=?) AND status IN ('ACCEPTED','SENDER_CONFIRMED','RECEIVER_CONFIRMED','COMPLETED')",Long.class,id,id,user,user);
+            if(participant==0)throw missing();
+        }
         return itemResponse(r,images(id),user,admin);
     }
     private Map<String,Object> itemResponse(Map<String,Object> r,List<Map<String,Object>> itemImages,Long user,boolean admin) {
@@ -131,15 +141,24 @@ public class ItemService {
     @Transactional(readOnly=true)
     public Map<String,Object> search(String q,Long category,Long subject,Long university,Long campus,
         ItemRequest.TradeType type,BigDecimal min,BigDecimal max,Integer condition,int page,int size,String sort,Long owner,String status) {
+        return search(q,category,subject,university,campus,type,min,max,condition,page,size,sort,owner,status,null,null);
+    }
+    @Transactional(readOnly=true)
+    public Map<String,Object> search(String q,Long category,Long subject,Long university,Long campus,
+        ItemRequest.TradeType type,BigDecimal min,BigDecimal max,Integer condition,int page,int size,String sort,
+        Long owner,String status,Long author,String subjectCode) {
         if(page<0 || page>100000 || size<1 || size>50) throw ApiException.bad("page từ 0–100000; size từ 1–50.");
         q=com.uit.bookexchange.api.InputText.clean(q);
         if(q!=null && q.length()>200) throw ApiException.bad("Từ khóa tối đa 200 ký tự.");
         if((min!=null && min.signum()<0)||(max!=null && max.signum()<0)||(min!=null && max!=null && min.compareTo(max)>0)) throw ApiException.bad("Khoảng giá không hợp lệ.");
         if(condition!=null && (condition<0||condition>100)) throw ApiException.bad("Độ mới từ 0 đến 100.");
+        if(author!=null && author<=0) throw ApiException.bad("Mã tác giả phải lớn hơn 0.");
+        subjectCode=com.uit.bookexchange.api.InputText.clean(subjectCode);
+        if(subjectCode!=null && subjectCode.length()>50) throw ApiException.bad("Mã môn tối đa 50 ký tự.");
         String order=switch(sort) { case "newest" -> "i.created_at DESC,i.item_id DESC"; case "priceAsc" -> "i.price IS NULL,i.price ASC,i.item_id DESC"; case "priceDesc" -> "i.price IS NULL,i.price DESC,i.item_id DESC"; default -> throw ApiException.bad("sort: newest, priceAsc, priceDesc."); };
         var args=new ArrayList<Object>();
         StringBuilder where=new StringBuilder(DISPLAY_FROM+" WHERE 1=1");
-        if(owner==null) where.append(" AND i.status='AVAILABLE'");
+        if(owner==null) where.append(" AND i.status='AVAILABLE' AND u.status='ACTIVE'");
         else {
             where.append(" AND i.user_id=?"); args.add(owner);
             if(status!=null) {
@@ -150,6 +169,9 @@ public class ItemService {
         if(q!=null && !q.isBlank()) { where.append(" AND ").append(dialect.itemSearchCondition());args.add(q.trim()); }
         Object[][] filters={{"i.category_id",category},{"i.subject_id",subject},{"c.university_id",university},{"i.campus_id",campus},{"i.trade_type",type==null?null:type.name()}};
         for(var f:filters) if(f[1]!=null) { where.append(" AND ").append(f[0]).append("=?");args.add(f[1]); }
+        // Public author filtering must keep status=AVAILABLE; never reuse the private owner branch.
+        if(author!=null) {where.append(" AND i.user_id=?");args.add(author);}
+        if(subjectCode!=null && !subjectCode.isBlank()) {where.append(" AND UPPER(s.subject_code)=?");args.add(subjectCode.trim().toUpperCase(Locale.ROOT));}
         if(min!=null) {where.append(" AND i.price>=?");args.add(min);}
         if(max!=null) {where.append(" AND i.price<=?");args.add(max);}
         if(condition!=null) {where.append(" AND i.item_condition>=?");args.add(condition);}
@@ -165,15 +187,13 @@ public class ItemService {
         var occupied=db.queryForList("SELECT image_position FROM ITEM_IMAGES WHERE item_id=?",Integer.class,id);
         if(files==null || files.isEmpty() || occupied.size()+files.size()>6) throw ApiException.bad("Mỗi bài tối đa 6 ảnh; chọn ít nhất một ảnh.");
         var encoded=files.stream().map(storage::compress).toList();
-        var created=new ArrayList<String>();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCompletion(int status) { if(status!=STATUS_COMMITTED) created.forEach(storage::delete); }
-        });
         boolean cover=db.queryForObject("SELECT COUNT(*) FROM ITEM_IMAGES WHERE item_id=? AND is_thumbnail=TRUE",Long.class,id)>0;
         for(byte[] bytes:encoded) {
             int position=1; while(occupied.contains(position))position++;
-            String name=storage.save(bytes);created.add(name);
-            db.update("INSERT INTO ITEM_IMAGES(item_id,image_url,is_thumbnail,image_position) VALUES(?,?,?,?)",id,name,!cover,position);
+            String name=UUID.randomUUID()+".jpg";
+            long imageId=com.uit.bookexchange.api.SqlSupport.insert(db,"image_id",
+                "INSERT INTO ITEM_IMAGES(item_id,image_url,is_thumbnail,image_position) VALUES(?,?,?,?)",id,name,!cover,position);
+            db.update("INSERT INTO ITEM_IMAGE_CONTENTS(image_id,image_data) VALUES(?,?)",imageId,bytes);
             occupied.add(position);cover=true;
         }
         pending(id);return images(id);
@@ -200,11 +220,17 @@ public class ItemService {
         db.update("UPDATE ITEM_IMAGES SET is_thumbnail=FALSE WHERE item_id=?",id);
         db.update("UPDATE ITEM_IMAGES SET is_thumbnail=TRUE WHERE item_id=? AND image_id=?",id,image);pending(id);
     }
-    public java.nio.file.Path content(long id,long image,Long user,boolean admin) {
+    public byte[] content(long id,long image,Long user,boolean admin) {
         detail(id,user,admin);
         var rows=db.queryForList("SELECT image_url FROM ITEM_IMAGES WHERE item_id=? AND image_id=?",String.class,id,image);
         if(rows.isEmpty()) throw missing();
-        var path=storage.resolve(rows.getFirst());if(!java.nio.file.Files.isRegularFile(path))throw missing();return path;
+        var stored=db.queryForList("SELECT image_data FROM ITEM_IMAGE_CONTENTS WHERE image_id=?",image);
+        if(!stored.isEmpty())return (byte[])stored.getFirst().get("image_data");
+        var path=storage.resolve(rows.getFirst());
+        try {
+            if(!java.nio.file.Files.isRegularFile(path)||java.nio.file.Files.size(path)>5*1024*1024)throw missing();
+            return java.nio.file.Files.readAllBytes(path);
+        } catch(java.io.IOException e){throw missing();}
     }
     @Transactional
     public Map<String,Object> moderate(long id,long admin,boolean approve,String reason) {
@@ -212,6 +238,9 @@ public class ItemService {
         if(!"PENDING".equals(r.get("status")))throw new ApiException(HttpStatus.CONFLICT,"Chỉ duyệt bài đang PENDING.");
         if(!approve && (reason==null||reason.isBlank()))throw ApiException.bad("Cần lý do từ chối.");
         db.update("UPDATE ITEMS SET status=?,approved_by=?,rejection_reason=? WHERE item_id=?",approve?"AVAILABLE":"REJECTED",admin,approve?null:reason.trim(),id);
+        if(audit!=null)audit.record(admin,approve?"ITEM_APPROVED":"ITEM_REJECTED","ITEM",id,approve?"Duyệt bài đăng.":reason.trim());
+        if(notifications!=null)notifications.send(((Number)r.get("user_id")).longValue(),approve?"Bài đăng đã được duyệt":"Bài đăng cần chỉnh sửa",
+            approve?"Bài đăng #"+id+" đã được hiển thị.":"Bài đăng #"+id+" bị từ chối: "+reason.trim(),"ITEM",id);
         return detail(id,admin,true);
     }
     @Transactional(readOnly=true)
@@ -220,5 +249,15 @@ public class ItemService {
         long count=db.queryForObject("SELECT COUNT(*) FROM ITEMS WHERE status='PENDING'",Long.class);
         var rows=db.queryForList("SELECT "+DISPLAY_COLUMNS+DISPLAY_FROM+" WHERE i.status='PENDING' ORDER BY i.created_at,i.item_id LIMIT ? OFFSET ?",size,(long)page*size);
         return Map.of("content",pageContent(rows,admin,true),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
+    }
+    @Transactional
+    public Map<String,Object> moderateBatch(long admin,ItemController.BatchModeration body) {
+        String reason=java.util.stream.Stream.concat(body.reasons()==null?java.util.stream.Stream.empty():body.reasons().stream(),
+            java.util.stream.Stream.of(body.note())).filter(Objects::nonNull).map(String::strip).filter(s->!s.isEmpty()).collect(java.util.stream.Collectors.joining(" — "));
+        if(reason.length()>500)throw ApiException.bad("Tổng lý do/ghi chú tối đa 500 ký tự.");
+        var ids=new TreeSet<>(body.ids());
+        // Thứ tự khóa nhất quán; chỉ cần một bài không còn PENDING thì rollback toàn bộ.
+        for(long id:ids)moderate(id,admin,"approve".equals(body.decision()),reason);
+        return Map.of("updatedCount",ids.size(),"ids",ids.stream().map(String::valueOf).toList());
     }
 }

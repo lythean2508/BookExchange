@@ -1,0 +1,90 @@
+-- Chọn database ứng dụng trước khi chạy. Có thể chạy lại an toàn.
+CREATE TABLE IF NOT EXISTS REPORT_IMAGES (
+    image_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    report_id BIGINT NOT NULL,
+    image_position SMALLINT NOT NULL,
+    image_data MEDIUMBLOB NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_report_images_report FOREIGN KEY (report_id) REFERENCES REPORTS(report_id) ON DELETE CASCADE,
+    CONSTRAINT ck_report_images_position CHECK (image_position BETWEEN 1 AND 6),
+    CONSTRAINT ck_report_images_size CHECK (OCTET_LENGTH(image_data) BETWEEN 1 AND 5242880),
+    CONSTRAINT uq_report_images_position UNIQUE (report_id, image_position)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bổ sung dữ liệu quản trị, bản đồ và ảnh bền vững; không sửa/xóa bảng cũ.
+CREATE TABLE IF NOT EXISTS ADMIN_LOCKS (
+    lock_name VARCHAR(32) PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT IGNORE INTO ADMIN_LOCKS(lock_name) VALUES ('USERS'), ('CATALOG'), ('ANNOUNCEMENTS');
+CREATE TABLE IF NOT EXISTS AUDIT_LOGS (
+    log_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    actor_id BIGINT NOT NULL,
+    action VARCHAR(64) NOT NULL,
+    target_type VARCHAR(32) NOT NULL,
+    target_id BIGINT NULL,
+    summary VARCHAR(1000) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(actor_id) REFERENCES USERS(user_id),
+    KEY ix_audit_logs_created(created_at,log_id),
+    KEY ix_audit_logs_actor(actor_id,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS USER_ADMIN_NOTES (
+    note_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    admin_id BIGINT NOT NULL,
+    note VARCHAR(1000) NOT NULL CHECK (CHAR_LENGTH(TRIM(note)) > 0),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES USERS(user_id),
+    FOREIGN KEY(admin_id) REFERENCES USERS(user_id),
+    KEY ix_user_admin_notes_user(user_id,note_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS ADMIN_ANNOUNCEMENTS (
+    announcement_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    request_key VARCHAR(64) NOT NULL UNIQUE,
+    actor_id BIGINT NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    message VARCHAR(1000) NOT NULL,
+    payload_hash CHAR(64) NOT NULL,
+    recipient_count INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(actor_id) REFERENCES USERS(user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS CAMPUS_LOCATIONS (
+    campus_id BIGINT NOT NULL PRIMARY KEY,
+    latitude DECIMAL(9,6) NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude DECIMAL(10,6) NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    updated_by BIGINT NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(campus_id) REFERENCES CAMPUSES(campus_id) ON DELETE CASCADE,
+    FOREIGN KEY(updated_by) REFERENCES USERS(user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS EXCHANGE_MEETINGS (
+    request_id BIGINT NOT NULL PRIMARY KEY,
+    latitude DECIMAL(9,6) NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude DECIMAL(10,6) NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    version INT NOT NULL CHECK (version > 0),
+    updated_by BIGINT NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(request_id) REFERENCES EXCHANGE_REQUESTS(request_id) ON DELETE CASCADE,
+    FOREIGN KEY(updated_by) REFERENCES USERS(user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS ITEM_IMAGE_CONTENTS (
+    image_id BIGINT NOT NULL PRIMARY KEY,
+    image_data LONGBLOB NOT NULL CHECK (OCTET_LENGTH(image_data) BETWEEN 1 AND 5242880),
+    FOREIGN KEY(image_id) REFERENCES ITEM_IMAGES(image_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS CHAT_IMAGES (
+    image_id VARCHAR(36) NOT NULL PRIMARY KEY,
+    message_id BIGINT NOT NULL UNIQUE,
+    conversation_id BIGINT NOT NULL,
+    image_data LONGBLOB NOT NULL CHECK (OCTET_LENGTH(image_data) BETWEEN 1 AND 5242880),
+    FOREIGN KEY(message_id) REFERENCES MESSAGES(message_id) ON DELETE CASCADE,
+    FOREIGN KEY(conversation_id) REFERENCES CONVERSATIONS(conversation_id) ON DELETE CASCADE,
+    KEY ix_chat_images_conversation(conversation_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS USER_AUTH_VERSIONS (
+    user_id BIGINT NOT NULL PRIMARY KEY,
+    version BIGINT NOT NULL CHECK (version > 0),
+    FOREIGN KEY(user_id) REFERENCES USERS(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

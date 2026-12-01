@@ -90,6 +90,8 @@ export interface BackendItem {
 }
 
 export interface GetItemsParams {
+  authorId?: number;
+  subjectCode?: string;
   type?: BackendTradeType | string;
   subjectId?: number;
   categoryId?: number;

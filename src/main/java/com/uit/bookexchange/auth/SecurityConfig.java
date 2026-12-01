@@ -36,7 +36,7 @@ public class SecurityConfig {
         OAuth2TokenValidator<Jwt> account = jwt -> {
             try {
                 var user=users.byId(Long.parseLong(jwt.getSubject())).orElseThrow();
-                if ("ACTIVE".equals(user.status()) && Secrets.same(jwt.getClaimAsString("ver"),Secrets.hmac(secret,user.password())) && user.role().equals(jwt.getClaimAsString("role")))
+                if ("ACTIVE".equals(user.status()) && Secrets.same(jwt.getClaimAsString("ver"),TokenService.accountVersion(secret,user)) && user.role().equals(jwt.getClaimAsString("role")))
                     return OAuth2TokenValidatorResult.success();
             } catch (NoSuchElementException | IllegalArgumentException ignored) {}
             return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","Tài khoản hoặc token không còn hợp lệ.",null));
@@ -50,11 +50,11 @@ public class SecurityConfig {
             .exceptionHandling(e -> e.authenticationEntryPoint((r,s,x) -> error(s,401)).accessDeniedHandler((r,s,x) -> error(s,403)))
             .authorizeHttpRequests(a -> a
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.FORWARD,jakarta.servlet.DispatcherType.ERROR).permitAll()
-                .requestMatchers(HttpMethod.GET,"/","/index.html","/assets/**","/favicon.svg","/vite.svg","/placeholder.svg",
+                .requestMatchers(HttpMethod.GET,"/","/index.html","/assets/**","/favicon.svg","/vite.svg","/placeholder.svg","/campus-books.svg",
                     "/login","/register","/verify-otp","/forgot-password","/reset-password",
                     "/auth/**","/posts","/posts/**","/profile","/profile/**","/my-offers","/chat","/admin","/admin/**").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/verify-email","/api/v1/auth/resend-verification","/api/v1/auth/forgot-password","/api/v1/auth/reset-password").permitAll()
-                .requestMatchers(HttpMethod.GET,"/api/v1/health").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/v1/health","/api/v1/maps/config","/api/v1/maps/campuses").permitAll()
                 .requestMatchers(HttpMethod.GET,"/ws/chat").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/items","/api/v1/items/**","/api/v1/item-catalog").permitAll()
                 .requestMatchers(HttpMethod.GET,"/docs/index.html","/docs/openapi.json","/docs/local-defaults").permitAll()

@@ -98,10 +98,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           >
             <div className="flex items-center gap-1.5">
               <span className="font-heading font-bold text-[17px] text-[#D35400] tracking-tight group-hover:text-[#B94600] transition-colors">
-                SinhVienPass
+                UniPass.
               </span>
               <span className="px-1.5 py-0.2 rounded-md bg-[#FDF3E1] text-[#D35400] text-[9.5px] font-bold uppercase tracking-wider border border-[#F5D7B2]">
-                PRO
+                ADMIN
               </span>
             </div>
             <span className="block text-[9.5px] font-bold tracking-[0.08em] text-[#756A63] uppercase -mt-0.5">

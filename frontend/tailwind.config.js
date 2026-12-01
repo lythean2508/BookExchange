@@ -18,7 +18,7 @@ export default {
           700: '#9C3B00', // Active
           800: '#7C3005',
           900: '#652907',
-          primary: '#D9531E', // SinhVienPass brand orange
+          primary: '#D35400', // SinhVienPass brand orange
         },
         secondary: {
           50: '#E8F5E9',

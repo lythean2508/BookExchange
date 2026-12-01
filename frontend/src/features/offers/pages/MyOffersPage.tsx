@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Home, RefreshCw } from 'lucide-react';
 
 import { ROUTES } from '@/constants/routes';
@@ -32,6 +32,9 @@ import {
 
 export const MyOffersPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedId = Number(searchParams.get('requestId'));
+  const linkedRequest = Number.isSafeInteger(linkedId) && linkedId > 0 ? linkedId : null;
   const { user } = useAuth();
   const { openChatWithPartner } = useChat();
 
@@ -162,7 +165,7 @@ export const MyOffersPage: React.FC = () => {
     confirmMutation.isPending;
 
   return (
-    <div className="w-full max-w-[1180px] mx-auto flex flex-col gap-5 pb-8 font-body">
+    <div className="page-stack">
       {/* A. Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -331,12 +334,12 @@ export const MyOffersPage: React.FC = () => {
 
       {/* Modal chi tiết yêu cầu trao đổi (GET /exchange-requests/{id}) */}
       <OfferDetailModal
-        isOpen={Boolean(detailTarget)}
-        requestId={detailTarget?.requestId ?? null}
+        isOpen={Boolean(detailTarget || linkedRequest)}
+        requestId={detailTarget?.requestId ?? linkedRequest}
         initialOffer={detailTarget}
         currentUserId={currentUserId}
         isProcessing={isMutating}
-        onClose={() => setDetailTarget(null)}
+        onClose={() => { setDetailTarget(null); if (searchParams.has('requestId')) { const next = new URLSearchParams(searchParams); next.delete('requestId'); setSearchParams(next, { replace: true }); } }}
         onViewPost={(itemId) => navigate(ROUTES.POSTS.DETAIL(itemId))}
         onConfirmHandover={(target) => confirmMutation.mutate(target.requestId)}
         onCancelOffer={(target) => setCancelTarget(target)}

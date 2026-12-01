@@ -1,12 +1,7 @@
-import React, { forwardRef } from 'react';
+import { forwardRef } from 'react';
 
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label?: string;
-  error?: string;
-  helperText?: string;
-  leftIcon?: React.ReactNode;
-  rightIcon?: React.ReactNode;
-}
+import type { InputProps } from '@/types/ui/primitives';
+export type { InputProps } from '@/types/ui/primitives';
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, helperText, leftIcon, rightIcon, className = '', id, ...props }, ref) => {
@@ -20,7 +15,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </label>
         )}
         <div
-          className={`flex items-center h-10 w-full rounded-xl border bg-surface-card px-3 transition-warm overflow-hidden focus-within:ring-2 focus-within:ring-brand-primary/15 ${
+          className={`flex items-center h-11 w-full rounded-xl border bg-surface-card px-3 transition-warm overflow-hidden focus-within:ring-2 focus-within:ring-brand-primary/15 ${
             error
               ? 'border-rose-500 focus-within:border-rose-500'
               : 'border-border-card focus-within:border-brand-primary'

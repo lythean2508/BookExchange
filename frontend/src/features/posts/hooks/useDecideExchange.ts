@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { exchangeApi } from '../api/exchangeApi';
-import { postKeys } from './postKeys';
-import { profileKeys } from '@/features/profile/hooks/profileKeys';
+import { invalidateOfferRelatedQueries } from '@/features/offers/hooks/invalidateOfferQueries';
 import { useToast } from '@/components/feedback/Toast';
 
 export const useDecideExchange = () => {
@@ -17,10 +16,7 @@ export const useDecideExchange = () => {
       accept: boolean;
     }) => exchangeApi.decideRequest(requestId, { accept }),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: postKeys.exchangeRequests() });
-      queryClient.invalidateQueries({ queryKey: postKeys.myExchanges() });
-      queryClient.invalidateQueries({ queryKey: ['offers'] });
-      queryClient.invalidateQueries({ queryKey: profileKeys.all });
+      invalidateOfferRelatedQueries(queryClient);
       showToast({
         type: 'success',
         message: variables.accept

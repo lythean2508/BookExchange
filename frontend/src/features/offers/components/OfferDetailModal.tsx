@@ -7,8 +7,6 @@ import {
   Gift,
   CheckCircle2,
   Clock,
-  Building2,
-  CalendarClock,
   MessageSquare,
   ExternalLink,
   Star,
@@ -21,22 +19,10 @@ import { ROUTES } from '@/constants/routes';
 import { formatCurrency } from '@/utils/formatCurrency';
 import { useOfferDetail } from '../hooks';
 import { OfferDetailModalProps } from '../types';
+import { MeetingPanel } from '@/features/maps/components/MeetingPanel';
 
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=600';
-
-const formatDateTime = (isoString?: string | null) => {
-  if (!isoString) return 'Chưa xác định';
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return isoString;
-  return date.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
 
 export const OfferDetailModal: React.FC<OfferDetailModalProps> = ({
   isOpen,
@@ -274,7 +260,7 @@ export const OfferDetailModal: React.FC<OfferDetailModalProps> = ({
           </div>
 
           {/* Partner & Meeting Info */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
             <div className="p-3.5 rounded-xl bg-[#FAF6F0]/70 border border-[#EFE6DC] space-y-1.5">
               <span className="text-[11px] font-bold uppercase text-[#756A63] flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-[#D35400]" />
@@ -303,24 +289,8 @@ export const OfferDetailModal: React.FC<OfferDetailModalProps> = ({
               )}
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#FAF6F0]/70 border border-[#EFE6DC] space-y-1.5">
-              <span className="text-[11px] font-bold uppercase text-[#756A63] flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-[#D35400]" />
-                <span>Địa điểm &amp; thời gian hẹn</span>
-              </span>
-              <p className="text-[13px] font-semibold text-[#221A14]">
-                {offer.meetingLocation || 'Trao đổi điểm hẹn qua tin nhắn'}
-              </p>
-              <p className="text-[12px] text-[#756A63] flex items-center gap-1">
-                <CalendarClock className="w-3.5 h-3.5" />
-                <span>
-                  {offer.meetingTime
-                    ? formatDateTime(offer.meetingTime)
-                    : `Tạo lúc ${formatDateTime(offer.createdAt)}`}
-                </span>
-              </p>
-            </div>
           </div>
+          <MeetingPanel key={offer.requestId} offer={offer} currentUserId={currentUserId} />
 
           {/* Note */}
           {offer.note && (

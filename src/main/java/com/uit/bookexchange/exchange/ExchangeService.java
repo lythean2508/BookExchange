@@ -14,11 +14,14 @@ import com.uit.bookexchange.exchange.ExchangeDtos.*;
 
 @Service
 public class ExchangeService {
+    @org.springframework.beans.factory.annotation.Autowired private com.uit.bookexchange.notification.NotificationService notifications;
+
     private static final String SUMMARY_FIELDS="""
         SELECT r.*,t.user_id AS target_owner_id,t.title AS target_title,t.trade_type AS target_trade_type,
             t.status AS target_status,t.price AS target_price,
             o.user_id AS offered_owner_id,o.title AS offered_title,o.trade_type AS offered_trade_type,
             o.status AS offered_status,o.price AS offered_price,
+            sr.rating AS sender_review_score,rr.rating AS receiver_review_score,
             su.full_name AS sender_name,su.trust_score AS sender_score,sv.university_name AS sender_school,
             ru.full_name AS receiver_name,ru.trust_score AS receiver_score,rv.university_name AS receiver_school,
             (SELECT im.image_id FROM ITEM_IMAGES im WHERE im.item_id=t.item_id AND im.is_thumbnail=TRUE LIMIT 1) AS target_image_id,
@@ -26,6 +29,8 @@ public class ExchangeService {
         FROM EXCHANGE_REQUESTS r
         JOIN ITEMS t ON t.item_id=r.target_item_id
         LEFT JOIN ITEMS o ON o.item_id=r.offered_item_id
+        LEFT JOIN REVIEWS sr ON sr.request_id=r.request_id AND sr.reviewer_id=r.sender_id
+        LEFT JOIN REVIEWS rr ON rr.request_id=r.request_id AND rr.reviewer_id=r.receiver_id
         JOIN USERS su ON su.user_id=r.sender_id JOIN UNIVERSITIES sv ON sv.university_id=su.university_id
         JOIN USERS ru ON ru.user_id=r.receiver_id JOIN UNIVERSITIES rv ON rv.university_id=ru.university_id
         """;
@@ -70,7 +75,7 @@ public class ExchangeService {
                 throw conflict("Bạn đã có một đề xuất đang chờ cho bài này.");
             long request=insert(db,"request_id","INSERT INTO EXCHANGE_REQUESTS(sender_id,receiver_id,target_item_id,offered_item_id,compensation_amount,meeting_location,meeting_time,note) VALUES(?,?,?,?,?,?,?,?)",
                 sender,id(target,"user_id"),targetId,r.offeredItemId(),amount,r.meetingLocation(),r.meetingTime()==null?null:Timestamp.from(r.meetingTime().toInstant()),r.note());
-            var result=detail(request,sender); emit(row(request,false),result); return result;
+            var result=detail(request,sender); emit(row(request,false),result,sender); return result;
         });
     }
     public Map<String,Object> decide(long request,long user,boolean accept) {
@@ -86,7 +91,7 @@ public class ExchangeService {
             }
             db.update("UPDATE EXCHANGE_REQUESTS SET status=? WHERE request_id=?",accept?"ACCEPTED":"REJECTED",request);
             if(accept)guard.cancelCompetitors(items.keySet(),request);
-            var result=detail(request,user);emit(r,result);return result;
+            var result=detail(request,user);emit(r,result,user);return result;
         });
     }
     public Map<String,Object> cancel(long request,long user) {
@@ -107,7 +112,7 @@ public class ExchangeService {
                 for(long item:items.keySet())db.update("UPDATE ITEMS SET status='AVAILABLE' WHERE item_id=?",item);
             }
             db.update("UPDATE EXCHANGE_REQUESTS SET status='CANCELLED' WHERE request_id=?",request);
-            var result=detail(request,user);emit(r,result);return result;
+            var result=detail(request,user);emit(r,result,user);return result;
         });
     }
     public Map<String,Object> confirmCompletion(long request,long user) {
@@ -134,11 +139,12 @@ public class ExchangeService {
                     db.update("UPDATE ITEMS SET status='COMPLETED' WHERE item_id=?",itemId);
                 db.update("UPDATE EXCHANGE_REQUESTS SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP WHERE request_id=?",request);
             }
-            var result=detail(request,user);emit(exchange,result);return result;
+            var result=detail(request,user);emit(exchange,result,user);return result;
         });
     }
 
-    private void emit(Map<String,Object> r,Map<String,Object> data) {
+    private void emit(Map<String,Object> r,Map<String,Object> data,long actor) {
+        if(notifications!=null)notifications.send(actor==id(r,"sender_id")?id(r,"receiver_id"):id(r,"sender_id"),"Cập nhật giao dịch","Giao dịch #"+data.get("requestId")+" có trạng thái "+data.get("status")+".","EXCHANGE",((Number)data.get("requestId")).longValue());
         events.afterCommit(Set.of(id(r,"sender_id"),id(r,"receiver_id")),"EXCHANGE_UPDATED",data);
     }
     @Transactional(readOnly=true)
@@ -153,6 +159,8 @@ public class ExchangeService {
         for(var pair:columns)result.put(pair[0],time(r.get(pair[1])));
         result.put("targetItem",itemSummary(r,"target"));
         result.put("offeredItem",r.get("offered_item_id")==null?null:itemSummary(r,"offered"));
+        result.put("senderReviewScore",r.get("sender_review_score"));
+        result.put("receiverReviewScore",r.get("receiver_review_score"));
         for(String side:List.of("sender","receiver")) {
             var person=new LinkedHashMap<String,Object>();
             person.put("userId",r.get(side+"_id"));person.put("fullName",r.get(side+"_name"));

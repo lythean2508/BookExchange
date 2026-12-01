@@ -270,7 +270,7 @@ export const usePostListFilters = () => {
       type: filters.type !== 'ALL' ? filters.type : undefined,
       category: filters.category || undefined,
       query: filters.query.trim() || undefined,
-      subjectId: catalogResponse?.subjects?.find(s=>s.code.toLowerCase()===debouncedCourseCode.trim().toLowerCase())?.id,
+      subjectCode: debouncedCourseCode.trim() || undefined,
       campus: filters.campuses.length > 0 ? filters.campuses.join(',') : undefined,
       faculty: filters.faculties.length > 0 ? filters.faculties.join(',') : undefined,
       minPrice: priceOption?.minPrice,
@@ -282,7 +282,7 @@ export const usePostListFilters = () => {
       page: filters.page - 1,
       size: POST_LIST_PAGE_SIZE,
     };
-  }, [filters, debouncedCourseCode, catalogResponse]);
+  }, [filters, debouncedCourseCode]);
 
   const categoryMeta = useMemo(
     () => {const category=catalogResponse?.categories?.find(c=>typeof c==='object'&&String(c.id)===filters.category);return category&&typeof category==='object'?{mainName:category.name,subName:''}:resolveCategoryMeta(filters.category);},

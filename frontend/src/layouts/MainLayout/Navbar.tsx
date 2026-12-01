@@ -1,15 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import {
-  BookOpen,
-  Plus,
-  Sprout,
-  LogIn,
-} from 'lucide-react';
+import { Plus, Sprout, LogIn } from 'lucide-react';
 import { HeaderUser } from '@/types/ui/header';
 import { LoginModal } from '@/components/auth';
 import { CampusSearchBar } from '@/components/ui';
-import { SearchItemResult } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/feedback/Toast';
 import { useItemCatalog } from '@/features/posts/hooks';
@@ -17,20 +11,35 @@ import { useMyItems } from '@/features/profile/hooks';
 import { ROUTES } from '@/constants/routes';
 import { UserProfile } from '@/features/profile/types';
 import { UserMenuDropdown } from './UserMenuDropdown';
-import { CategoryNavBar } from './CategoryNavBar';
+import { BrandMark } from '@/components/ui/BrandMark';
 import { NotificationBellButton } from './NotificationBellButton';
 import { MessageNavButton } from './MessageNavButton';
 
-export interface NavbarProps {
-  onSearch?: (query: string) => void;
-  onPostClick?: () => void;
-  onSelectItem?: (item: SearchItemResult) => void;
-}
+import type { NavbarProps } from '@/types/ui/header';
+export type { NavbarProps } from '@/types/ui/header';
 
-export const Navbar: React.FC<NavbarProps> = ({ onSearch, onPostClick, onSelectItem }) => {
-  const {data:catalog}=useItemCatalog();
-  const {data:activePosts}=useMyItems({status:'AVAILABLE',size:1});
-  const realCategories=catalog?.categories?.filter(c=>typeof c==='object').map(c=>typeof c==='object'?{id:String(c.id),name:c.name,slug:String(c.id),icon:'book',hasDropdown:false}:null).filter(c=>c!==null)||[];
+export const Navbar: React.FC<NavbarProps> = ({
+  onSearch,
+  onPostClick,
+  onSelectItem,
+}) => {
+  const { data: catalog } = useItemCatalog();
+  const { data: activePosts } = useMyItems({ status: 'AVAILABLE', size: 1 });
+  const realCategories =
+    catalog?.categories
+      ?.filter((c) => typeof c === 'object')
+      .map((c) =>
+        typeof c === 'object'
+          ? {
+              id: String(c.id),
+              name: c.name,
+              slug: String(c.id),
+              icon: 'book',
+              hasDropdown: false,
+            }
+          : null
+      )
+      .filter((c) => c !== null) || [];
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated, login, logout } = useAuth();
@@ -45,14 +54,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onPostClick, onSelectI
   // Tự động mở LoginModal khi chuyển hướng từ Register hoặc có query param ?login=true
   useEffect(() => {
     const stateObj = location.state as { openLogin?: boolean } | null;
-    if (stateObj?.openLogin) {
+    if (
+      !isAuthenticated &&
+      (stateObj?.openLogin ||
+        new URLSearchParams(location.search).get('login') === 'true')
+    ) {
       const timer = setTimeout(() => {
         setIsLoginModalOpen(true);
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState(
+          {},
+          document.title,
+          window.location.pathname
+        );
       }, 0);
       return () => clearTimeout(timer);
     }
-  }, [location.state]);
+  }, [location.state, location.search, isAuthenticated]);
 
   const handleOpenLogin = () => {
     setIsLoginModalOpen(true);
@@ -95,12 +112,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onPostClick, onSelectI
       campusLocation: user.school || 'Tài khoản UniPass',
       isVerifiedStudent: false,
       stats: {
-        activePostsCount: activePosts?.meta.totalItems??0,
+        activePostsCount: activePosts?.meta.totalItems ?? 0,
         giftedCount: 0,
-        reputationScore: Math.round(((user.reputationRating??0) / 5) * 100),
+        reputationScore: Math.round(((user.reputationRating ?? 0) / 5) * 100),
       },
     };
-  }, [user,activePosts]);
+  }, [user, activePosts]);
 
   const handlePostClickAction = () => {
     if (!isAuthenticated) {
@@ -119,134 +136,122 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onPostClick, onSelectI
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-surface-card shadow-warm-xs">
-      {/* Tier 1: Announcement Bar */}
-      <div className="h-[28px] bg-surface-announcement border-b border-border-card text-xs">
-        <div className="max-w-[1240px] h-full mx-auto px-4 sm:px-8 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-bold text-text-primary/80 text-[12px] truncate">
-            <Sprout className="w-3.5 h-3.5 text-secondary-500 flex-shrink-0" />
-            <span className="truncate">
-              UniPass — Trao đổi sách và đồ dùng học tập, ưu tiên gặp trực tiếp an toàn.
-            </span>
-          </div>
-
-          <div className="hidden md:flex items-center gap-2 text-[12px] text-text-muted flex-shrink-0">
-            <a href="#safe-rules" className="hover:text-brand-primary transition-colors">
-              Quy tắc an toàn
-            </a>
-            <span className="text-border-subtle">•</span>
-            <a href="#verify-student" className="hover:text-brand-primary transition-colors">
-              Xác thực thẻ SV
-            </a>
-            <span className="text-border-subtle">•</span>
-            <a href="#help" className="hover:text-brand-primary transition-colors">
-              Trợ giúp
-            </a>
-          </div>
+    <header className="sticky top-0 z-40 bg-surface-card border-b border-border-card">
+      <div className="hidden sm:block bg-[#F1F0E7] border-b border-[#E7E3D7]">
+        <div className="page-container flex items-center justify-between gap-4 h-8 text-[10px] sm:text-[11px] text-[#596450]">
+          <span className="truncate flex items-center gap-1.5">
+            <Sprout size={13} className="shrink-0" /> Đồ cũ, giá trị mới. Cùng
+            sinh viên dùng tiếp điều tốt.
+          </span>
+          <Link
+            to={`${ROUTES.HOME}#safe-rules`}
+            className="hidden sm:inline shrink-0 hover:underline"
+          >
+            Giao dịch an toàn
+          </Link>
         </div>
       </div>
-
-      {/* Tier 2: Main Header */}
-      <div className="sm:h-[71px] bg-surface-card border-b border-border-divider">
-        <div className="max-w-[1240px] h-full mx-auto px-4 sm:px-8 py-3 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
-          {/* Logo */}
-          <Link to={ROUTES.HOME} className="flex items-center gap-2.5 flex-shrink-0 group">
-            <div className="w-10 h-10 rounded-xl bg-brand-50 border border-orange-200/60 flex items-center justify-center text-brand-primary shadow-warm-xs group-hover:scale-105 transition-warm">
-              <BookOpen className="w-5 h-5 stroke-[2.2]" />
-            </div>
-            <span className="font-heading font-bold text-[22px] text-brand-primary tracking-tight">
-              UniPass
-            </span>
-          </Link>
-
-          {/* Search Bar kèm Dropdown kết quả tức thì (Live Search Popup) */}
-          <CampusSearchBar
-            className="order-3 basis-full min-w-0 sm:order-none sm:basis-auto sm:flex-1 sm:max-w-[672px]"
-            placeholder="Tìm giáo trình, máy tính, đồ KTX..."
-            onSearch={(query) => {
-              if (onSearch) {
-                onSearch(query);
-              } else {
-                const trimmed = query.trim();
-                navigate(
-                  trimmed
-                    ? `${ROUTES.POSTS.LIST}?q=${encodeURIComponent(trimmed)}`
-                    : ROUTES.POSTS.LIST
-                );
-              }
-            }}
-            onSelectItem={(item) => {
-              if (onSelectItem) {
-                onSelectItem(item);
-              } else {
-                navigate(ROUTES.POSTS.DETAIL(item.item_id));
-              }
-            }}
-          />
-
-          {/* User Actions */}
-          <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0">
-            {/* Dropdown & Cửa sổ Tin nhắn trực tiếp */}
-            <MessageNavButton />
-
-            {/* Dropdown Thông báo */}
-            <NotificationBellButton />
-
-            {/* User Dropdown hoặc Nút Đăng nhập */}
-            {userProfile ? (
-              <UserMenuDropdown
-                user={userProfile}
-                isAdmin={user?.role === 'ADMIN'}
-                onNavigate={(route) => {
-                  if (route.startsWith('#')) {
-                    const el = document.querySelector(route);
-                    el?.scrollIntoView({ behavior: 'smooth' });
-                  } else {
-                    navigate(route);
-                  }
-                }}
-                onLogout={handleLogout}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenLogin}
-                className="h-[40px] px-3.5 sm:px-4 rounded-xl border border-border-card bg-surface-card hover:bg-surface-announcement hover:border-brand-primary/40 text-text-primary text-[14px] font-semibold flex items-center gap-2 shadow-warm-xs hover-lift transition-warm flex-shrink-0 active:scale-98 cursor-pointer"
-              >
-                <LogIn className="w-4 h-4 text-brand-primary" />
-                <span>Đăng nhập</span>
-              </button>
-            )}
-
-            {/* Nút Primary CTA: + Đăng tin */}
+      <div className="page-container flex flex-wrap md:flex-nowrap items-center gap-3 sm:gap-5 py-3 sm:py-4">
+        <Link
+          to={ROUTES.HOME}
+          className="shrink-0"
+          aria-label="UniPass — Trang chủ"
+        >
+          <BrandMark compact />
+        </Link>
+        <CampusSearchBar
+          className="order-3 basis-full min-w-0 md:order-none md:basis-auto md:flex-1 md:max-w-[580px]"
+          placeholder="Bạn đang tìm món đồ gì?"
+          onSearch={(query) => {
+            if (onSearch) onSearch(query);
+            else
+              navigate(
+                query.trim()
+                  ? `${ROUTES.POSTS.LIST}?q=${encodeURIComponent(query.trim())}`
+                  : ROUTES.POSTS.LIST
+              );
+          }}
+          onSelectItem={(item) => {
+            if (onSelectItem) onSelectItem(item);
+            else navigate(ROUTES.POSTS.DETAIL(item.item_id));
+          }}
+        />
+        <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
+          {user && (
+            <>
+              <MessageNavButton />
+              <NotificationBellButton />
+            </>
+          )}
+          {userProfile ? (
+            <UserMenuDropdown
+              user={userProfile}
+              isAdmin={user?.role === 'ADMIN'}
+              onNavigate={(route) => {
+                if (route.startsWith('#')) {
+                  navigate(`${ROUTES.HOME}${route}`);
+                } else navigate(route);
+              }}
+              onLogout={handleLogout}
+            />
+          ) : (
             <button
               type="button"
-              onClick={handlePostClickAction}
-              className="h-[40px] px-3.5 sm:px-4 rounded-xl bg-brand-primary hover:bg-brand-600 active:scale-98 text-white text-[14px] font-semibold flex items-center gap-1.5 shadow-warm-xs hover-lift transition-warm flex-shrink-0 cursor-pointer"
+              onClick={handleOpenLogin}
+              className="ui-button ui-button-ghost !px-2 sm:!px-3"
             >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span className="hidden sm:inline">Đăng tin</span>
+              <LogIn size={17} />
+              <span className="hidden min-[390px]:inline">Đăng nhập</span>
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={handlePostClickAction}
+            className="ui-button ui-button-primary !px-3 sm:!px-4"
+            aria-label="Đăng tin"
+          >
+            <Plus size={18} />
+            <span className="hidden sm:inline">Đăng tin</span>
+          </button>
         </div>
       </div>
-
-      {/* Tier 3: Category Sub-Navbar kèm Mega Menu thả xuống */}
-      <CategoryNavBar categories={realCategories}
-        onSelectCategory={(category) => {
-          if (!category.hasDropdown) {
-            navigate(`${ROUTES.POSTS.LIST}?tag=urgent`);
-          }
-        }}
-        onViewAllCategory={(category) => {
-          navigate(`${ROUTES.POSTS.LIST}?category=${category.slug}`);
-        }}
-        onSelectSubItem={(subItem) => {
-          navigate(`${ROUTES.POSTS.LIST}?category=${subItem.slug}`);
-        }}
-      />
-
-      {/* Modal Đăng nhập */}
+      <nav aria-label="Danh mục mua bán" className="border-t border-[#F2EBE2]">
+        <div className="page-container flex items-center gap-6 sm:gap-7 h-11 sm:h-12 overflow-x-auto whitespace-nowrap text-[12px] font-medium">
+          <Link
+            to={ROUTES.POSTS.LIST}
+            className="text-text-primary hover:text-brand-700 py-3"
+          >
+            Khám phá tất cả
+          </Link>
+          <Link
+            to={`${ROUTES.POSTS.LIST}?type=GIVEAWAY`}
+            className="text-secondary-600 hover:underline py-3"
+          >
+            Góc tặng 0đ
+          </Link>
+          <Link
+            to={`${ROUTES.POSTS.LIST}?type=EXCHANGE`}
+            className="text-text-primary hover:text-brand-700 py-3"
+          >
+            Đổi đồ
+          </Link>
+          {realCategories.map((category) => (
+            <Link
+              key={category.id}
+              to={`${ROUTES.POSTS.LIST}?category=${category.id}`}
+              className="text-text-muted hover:text-brand-700 py-3"
+            >
+              {category.name}
+            </Link>
+          ))}
+          <Link
+            to={`${ROUTES.POSTS.LIST}?focus=course`}
+            className="ml-auto text-text-muted hover:text-brand-700 py-3"
+          >
+            Tìm theo học phần
+          </Link>
+        </div>
+      </nav>
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}

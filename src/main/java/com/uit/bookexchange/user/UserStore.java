@@ -12,19 +12,21 @@ import com.uit.bookexchange.api.ApiException;
 public class UserStore {
     private final JdbcTemplate db;
     public UserStore(JdbcTemplate db) { this.db = db; }
-    public record User(long id, String email, String password, String role, String status) {}
+    public record User(long id, String email, String password, String role, String status, long authVersion) {
+        public User(long id,String email,String password,String role,String status){this(id,email,password,role,status,0);}
+    }
     public record Profile(long userId, String email, String fullName, String studentCode,
         long universityId, Long campusId, String phone, String avatar, BigDecimal trustScore,
         long reviewCount, String role, String status) {}
-    private static final String JOIN = " FROM USERS u JOIN ROLES r ON r.role_id=u.role_id ";
+    private static final String JOIN = " FROM USERS u JOIN ROLES r ON r.role_id=u.role_id LEFT JOIN USER_AUTH_VERSIONS av ON av.user_id=u.user_id ";
     private User map(ResultSet r, int row) throws SQLException {
-        return new User(r.getLong("user_id"), r.getString("email"), r.getString("password"), r.getString("role_name"), r.getString("status"));
+        return new User(r.getLong("user_id"), r.getString("email"), r.getString("password"), r.getString("role_name"), r.getString("status"), r.getLong("auth_version"));
     }
     public Optional<User> byEmail(String email) {
-        return db.query("SELECT u.user_id,u.email,u.password,r.role_name,u.status" + JOIN + "WHERE u.email=?", this::map, email).stream().findFirst();
+        return db.query("SELECT u.user_id,u.email,u.password,r.role_name,u.status,COALESCE(av.version,0) AS auth_version" + JOIN + "WHERE u.email=?", this::map, email).stream().findFirst();
     }
     public Optional<User> byId(long id) {
-        return db.query("SELECT u.user_id,u.email,u.password,r.role_name,u.status" + JOIN + "WHERE u.user_id=?", this::map, id).stream().findFirst();
+        return db.query("SELECT u.user_id,u.email,u.password,r.role_name,u.status,COALESCE(av.version,0) AS auth_version" + JOIN + "WHERE u.user_id=?", this::map, id).stream().findFirst();
     }
     public Profile profile(long id) {
         return db.query("SELECT u.*,r.role_name,(SELECT COUNT(*) FROM REVIEWS v WHERE v.reviewee_id=u.user_id) AS review_count" + JOIN + "WHERE u.user_id=?",

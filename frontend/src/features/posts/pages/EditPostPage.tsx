@@ -88,8 +88,8 @@ const EditPostFormInner: React.FC<{
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] py-8 sm:py-12">
-      <div className="max-w-[720px] mx-auto px-4 sm:px-6">
+    <div className="page-stack">
+      <div className="form-frame">
         <CreatePostHeader
           onBack={handleCancel}
           title="Chỉnh sửa bài đăng"
@@ -124,8 +124,8 @@ export const EditPostPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#FAF6F0] py-8 sm:py-12">
-        <div className="max-w-[720px] mx-auto px-4 sm:px-6 space-y-5">
+      <div className="page-stack">
+        <div className="form-frame space-y-5">
           <Skeleton className="h-6 w-24 rounded" />
           <Skeleton className="h-10 w-72 rounded-xl" />
           <Skeleton className="h-44 w-full rounded-2xl" />

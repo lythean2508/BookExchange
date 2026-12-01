@@ -12,6 +12,8 @@ import {
   Send,
 } from 'lucide-react';
 import type { FloatingChatWindowProps } from '@/types';
+import { validateImages } from '@/api/contracts';
+import { useConversation } from '@/features/chat/hooks/useConversation';
 
 export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
   isOpen,
@@ -20,10 +22,15 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
   messages,
   currentUserId = 0,
   onSendMessage,
+  onSendImage,
   onScheduleMeetup,
   className = '',
 }) => {
   const [inputText, setInputText] = useState('');
+  const [isSending,setSending]=useState(false);
+  const pending=useRef(false);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const detail = useConversation(conversation.conversation_id, isOpen);
   const [isMinimized, setIsMinimized] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const chatFeedRef = useRef<HTMLDivElement>(null);
@@ -47,16 +54,20 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
     }
   }, [isOpen, isMinimized]);
 
-  const handleSend = (e?: React.FormEvent) => {
+  const handleSend = async (e?: React.FormEvent) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
     const trimmed = inputText.trim();
-    if (!trimmed) return;
+    if (!trimmed || pending.current) return;
+    if(trimmed.length>5000){showToast({type:'error',message:'Tin nhắn tối đa 5.000 ký tự.'});return;}
 
-    onSendMessage(trimmed, 'TEXT');
-    setInputText('');
+    pending.current=true;setSending(true);
+    try {
+      if(await onSendMessage(trimmed,'TEXT'))setInputText(current=>current===inputText?'':current);
+    } catch {showToast({type:'error',message:'Không gửi được tin nhắn. Nội dung được giữ lại để thử lại.'});}
+    finally {pending.current=false;setSending(false);}
   };
 
   const handleQuickLocation = (e?: React.MouseEvent) => {
@@ -67,7 +78,16 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
     setInputText('Mình muốn thống nhất điểm hẹn tại: ');inputRef.current?.focus();
   };
   const handleQuickOffer=()=>{setInputText(`Mình muốn trao đổi về bài: ${conversation.trade_context?.title||''}`);inputRef.current?.focus();};
-  const handleImageClick=()=>showToast({type:'info',message:'Chưa có API tải ảnh chat. Bạn có thể gửi liên kết ảnh HTTPS.'});
+  const handleImageClick=()=>imageInput.current?.click();
+  const handleImageFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; event.target.value = '';
+    if (!file || pending.current) return;
+    try {
+      validateImages([file]); pending.current = true; setSending(true);
+      await onSendImage(file);
+    } catch (error) { showToast({ type: 'error', message: (error as Error).message || 'Không gửi được ảnh.' }); }
+    finally { pending.current = false; setSending(false); }
+  };
 
   if (!isOpen) return null;
 
@@ -106,7 +126,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
 
           <div className="flex flex-col min-w-0">
             <span className="font-heading font-bold text-[14.5px] text-[#2D241E] truncate">
-              {conversation.partner.full_name}
+              {detail.data?.data.otherUser.fullName || conversation.partner.full_name}
             </span>
             <span className="text-[11px] text-[#756A63] truncate font-body">
               Hội thoại riêng •{' '}
@@ -237,7 +257,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
                           : 'bg-white border border-[#E6DACD]/60 text-[#2D241E] rounded-2xl rounded-tl-xs'
                       }`}
                     >
-                      <p>{msg.content}</p>
+                      {msg.message_type !== 'IMAGE' && <p>{msg.content}</p>}
 
                       {/* Thẻ đính kèm sản phẩm nếu có */}
                       {msg.attachment?.image_url && (
@@ -286,6 +306,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
             onSubmit={handleSend}
             className="p-3 bg-white border-t border-[#EFE6DC] flex items-center gap-2 shrink-0"
           >
+            <input ref={imageInput} type="file" accept="image/jpeg,image/png" className="sr-only" aria-label="Chọn ảnh gửi trong chat" disabled={isSending} onChange={event => void handleImageFile(event)} />
             {/* 3 icon tiện ích */}
             <div className="flex items-center gap-1 text-[#756A63]">
               <button
@@ -294,6 +315,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
                 className="p-1.5 rounded-full hover:bg-[#FAF6F0] hover:text-[#9E3D00] transition-colors cursor-pointer"
                 title="Gửi hình ảnh chụp thật"
                 aria-label="Gửi hình ảnh"
+                disabled={isSending}
               >
                 <ImageIcon className="w-[18px] h-[18px]" />
               </button>
@@ -325,6 +347,9 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
               ref={inputRef}
               type="text"
               value={inputText}
+              maxLength={5000}
+              disabled={isSending}
+              aria-label="Soạn tin nhắn"
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Nhập tin nhắn..."
               className="flex-1 h-[36px] bg-[#FAF6F0] border border-[#E6DACD] rounded-full px-4 text-[13px] text-[#2D241E] placeholder:text-[#756A63] focus:outline-none focus:border-[#9E3D00] focus:bg-white transition-colors font-body"
@@ -333,7 +358,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
             {/* Nút Send tròn màu cam */}
             <button
               type="submit"
-              disabled={!inputText.trim()}
+              disabled={!inputText.trim()||isSending}
               className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
                 inputText.trim()
                   ? 'bg-[#9E3D00] hover:bg-[#853300] active:scale-95 text-white cursor-pointer shadow-xs'

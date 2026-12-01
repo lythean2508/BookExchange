@@ -15,7 +15,10 @@ public class TokenService {
     public TokenService(JwtEncoder encoder, @Value("${app.jwt.secret}") String secret, @Value("${app.jwt.issuer}") String issuer) {
         this.encoder=encoder; this.secret=secret; this.issuer=issuer;
     }
-    public String version(User u) { return Secrets.hmac(secret, u.password()); }
+    public static String accountVersion(String secret,User u) {
+        return Secrets.hmac(secret,u.password()+(u.authVersion()==0?"":"\0"+u.authVersion()));
+    }
+    public String version(User u) { return accountVersion(secret,u); }
     public record Token(String accessToken, String tokenType, long expiresIn) {}
     public Token issue(User u) {
         var now=Instant.now();

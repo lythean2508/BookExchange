@@ -14,6 +14,10 @@ import {
 import { GetConversationsParams, GetMessagesParams } from '../types';
 
 export const chatApi = {
+  uploadImage: (id: number, file: File): Promise<ApiResponse<ChatMessageDTO>> => {
+    const form = new FormData(); form.append('file', file);
+    return axiosClient.post(ENDPOINTS.CONVERSATIONS.IMAGES(id), form);
+  },
   /**
    * Mở hoặc lấy lại hội thoại theo bài đăng & đối tác (POST /api/v1/conversations)
    */

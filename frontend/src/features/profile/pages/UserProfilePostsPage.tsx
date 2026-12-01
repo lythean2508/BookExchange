@@ -13,15 +13,15 @@ export const UserProfilePostsPage: React.FC = () => {
   // Thông tin sinh viên
   const studentInfo = useMemo(() => {
     return {
-      fullName: user?.name || 'Nguyễn Huy Bình',
+      fullName: user?.name || 'Thành viên UniPass',
       phone: '',
     };
   }, [user]);
 
   return (
-    <div className="min-h-screen w-full bg-[#FAF6F0] flex flex-col items-center py-6 px-4 md:px-8 font-body">
-      {/* Khung container chuẩn Figma: w-full max-w-[1180px] flex flex-col gap-5 */}
-      <div className="w-full max-w-[1180px] flex flex-col gap-5">
+    <div className="page-stack">
+      {/* Khung container chuẩn Figma: page-stack */}
+      <div className="page-stack">
         {/* A. Thanh điều hướng Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
@@ -57,9 +57,9 @@ export const UserProfilePostsPage: React.FC = () => {
           />
 
           {/* CỘT PHẢI: KHUNG QUẢN LÝ BÀI ĐĂNG (w-[808px] / flex-1) */}
-          <main className="flex-1 w-full min-w-0">
+          <section className="flex-1 w-full min-w-0">
             <PostManagementTab />
-          </main>
+          </section>
         </div>
       </div>
     </div>

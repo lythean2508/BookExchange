@@ -21,6 +21,7 @@ export interface RegisterRequest {
  * Payload đăng nhập (POST /api/v1/auth/login)
  */
 export interface LoginRequest {
+  rememberMe?: boolean;
   email: string;
   password: string;
 }

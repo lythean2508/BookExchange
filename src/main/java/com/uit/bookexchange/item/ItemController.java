@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.util.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -31,8 +30,9 @@ public class ItemController {
         @RequestParam(required=false) Long campusId,@RequestParam(required=false) ItemRequest.TradeType tradeType,
         @RequestParam(required=false) BigDecimal minPrice,@RequestParam(required=false) BigDecimal maxPrice,
         @RequestParam(required=false) Integer minCondition,@RequestParam(defaultValue="0") int page,
-        @RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="newest") String sort) {
-        return service.search(q,categoryId,subjectId,universityId,campusId,tradeType,minPrice,maxPrice,minCondition,page,size,sort,null,null);
+        @RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="newest") String sort,
+        @RequestParam(required=false) Long authorId,@RequestParam(required=false) String subjectCode) {
+        return service.search(q,categoryId,subjectId,universityId,campusId,tradeType,minPrice,maxPrice,minCondition,page,size,sort,null,null,authorId,subjectCode);
     }
     @GetMapping("/api/v1/me/items")
     public Object mine(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false) String status,
@@ -49,12 +49,19 @@ public class ItemController {
     @GetMapping("/api/v1/items/{id}/images/{imageId}/content")
     public ResponseEntity<?> content(@PathVariable long id,@PathVariable long imageId,@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG)
-            .body(new FileSystemResource(service.content(id,imageId,user(jwt),admin(jwt))));
+            .header("X-Content-Type-Options","nosniff").body(service.content(id,imageId,user(jwt),admin(jwt)));
     }
     public record Moderation(@NotNull Boolean approve,@Size(max=500) String reason) {
         public Moderation {
             reason = com.uit.bookexchange.api.InputText.clean(reason);
         }
+    }
+    public record BatchModeration(@NotEmpty @Size(max=20) List<@NotNull @Positive Long> ids,
+        @NotNull @Pattern(regexp="approve|reject") String decision,
+        @Size(max=10) List<@NotBlank @Size(max=500) String> reasons,@Size(max=500) String note) {}
+    @PutMapping("/api/v1/admin/items/batch/moderation")
+    public Object batch(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody BatchModeration body) {
+        return service.moderateBatch(user(jwt),body);
     }
     @GetMapping("/api/v1/admin/items")
     public Object queue(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {

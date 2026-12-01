@@ -6,6 +6,7 @@ export interface ApiResponse<T> {
 }
 
 export interface PaginatedMeta {
+  unreadCount?: number;
   page: number;
   limit: number;
   totalItems: number;
@@ -125,6 +126,9 @@ export interface ConversationCreateRequest {
 }
 
 export interface ConversationDTO {
+  lastMessageContent?: string | null;
+  lastMessageType?: 'TEXT' | 'IMAGE' | null;
+  tradeType?: 'SALE' | 'EXCHANGE' | 'GIVEAWAY';
   conversationId: number;
   itemId: number;
   userOneId: number;
@@ -177,6 +181,10 @@ export interface BackendAdminTopSubjectDTO {
 }
 
 export interface BackendAdminDashboardDTO {
+  newMembers: number;
+  giveawayItems: number;
+  giveawayShare: number;
+  dailyItems: { day: string; count: number }[];
   from: string;
   to: string;
   newItems: number;

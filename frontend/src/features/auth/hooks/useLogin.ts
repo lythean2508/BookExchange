@@ -9,9 +9,10 @@ export const useLogin = () => {
  const {login}=useAuth();const {showToast}=useToast();const queryClient=useQueryClient();
  return useMutation({
   mutationFn:async(payload:LoginRequest):Promise<ApiResponse<AuthTokenResponse>>=>{
-   const response=await authApi.login(payload);const token=response.data?.accessToken;
+   const {rememberMe=true,...credentials}=payload;
+   const response=await authApi.login(credentials);const token=response.data?.accessToken;
    if(!token)throw new Error('Đăng nhập chưa trả về phiên hợp lệ.');
-   tokenStorage.setAccessToken(token);
+   tokenStorage.setAccessToken(token,rememberMe);
    try {
     const {data:profile}=await authApi.getMe();
     if(!profile?.userId)throw new Error('Không tải được hồ sơ tài khoản.');

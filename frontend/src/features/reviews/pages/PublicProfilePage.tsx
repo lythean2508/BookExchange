@@ -32,6 +32,7 @@ export const PublicProfilePage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<PublicProfileTab>('REVIEWS');
   const [page, setPage] = useState(0);
+  const [itemPage,setItemPage]=useState(0);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   const passedSummary = (
@@ -45,22 +46,11 @@ export const PublicProfilePage: React.FC = () => {
     refetch: refetchReviews,
   } = useUserReviews(userId, { page, size: 10 });
 
-  const { data: itemsResponse, isLoading: isItemsLoading } = useItemsQuery({
-    page: 0,
-    size: 50,
-  });
-
   const numericUserId = Number(userId || 0);
-
-  const userItems = useMemo(() => {
-    const items = itemsResponse?.data || [];
-    if (!numericUserId) return [];
-    return items.filter(
-      (item) =>
-        (item.userId === numericUserId || item.author?.userId === numericUserId) &&
-        item.status !== 'HIDDEN'
-    );
-  }, [itemsResponse, numericUserId]);
+  const { data: itemsResponse, isLoading: isItemsLoading, isError: isItemsError, refetch: refetchItems } = useItemsQuery({
+    authorId: numericUserId, page:itemPage, size:12,
+  });
+  const userItems = useMemo(()=>itemsResponse?.data || [],[itemsResponse?.data]);
 
   const firstItemAuthor = userItems[0]?.author;
 
@@ -114,8 +104,8 @@ export const PublicProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#FAF6F0] py-6 px-4 md:px-8 font-body">
-      <div className="max-w-[1040px] mx-auto flex flex-col gap-5">
+    <div className="page-stack">
+      <div className="page-stack">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
@@ -171,7 +161,7 @@ export const PublicProfilePage: React.FC = () => {
             }`}
           >
             <Package className="w-4 h-4" />
-            <span>Vật phẩm đang đăng ({userItems.length})</span>
+            <span>Vật phẩm đang đăng ({itemsResponse?.meta.totalItems ?? 0})</span>
           </button>
         </div>
 
@@ -201,6 +191,8 @@ export const PublicProfilePage: React.FC = () => {
                   </div>
                 ))}
               </div>
+            ) : isItemsError ? (
+              <button onClick={()=>refetchItems()}>Không tải được bài đăng. Thử lại</button>
             ) : userItems.length === 0 ? (
               <div className="bg-white rounded-[14px] border border-[#E6DACD] p-10 text-center flex flex-col items-center gap-2.5">
                 <div className="w-12 h-12 rounded-full bg-[#FAF6F0] border border-[#EFE6DC] flex items-center justify-center">
@@ -284,6 +276,11 @@ export const PublicProfilePage: React.FC = () => {
                 })}
               </div>
             )}
+            {!isItemsLoading&&!isItemsError&&(itemsResponse?.meta.totalPages??0)>1&&<nav aria-label="Phân trang bài của thành viên" className="flex gap-4 items-center">
+              <button disabled={itemPage===0} onClick={()=>setItemPage(p=>p-1)}>Trang trước</button>
+              <span>Trang {itemPage+1} / {itemsResponse?.meta.totalPages}</span>
+              <button disabled={!itemsResponse?.meta.hasNextPage} onClick={()=>setItemPage(p=>p+1)}>Trang sau</button>
+            </nav>}
           </section>
         )}
       </div>

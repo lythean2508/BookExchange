@@ -6,8 +6,9 @@ import { Footer } from './Footer';
 export const MainLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-surface-canvas text-text-primary font-body flex flex-col">
+      <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <Navbar />
-      <main className="max-w-[1240px] w-full mx-auto px-4 sm:px-8 py-8 flex-1 flex flex-col">
+      <main id="main-content" className="page-container app-main">
         <Outlet />
       </main>
       <Footer />

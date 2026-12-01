@@ -13,7 +13,7 @@ export const assetUrl = (value: string | undefined | null, apiBase: string, orig
 export const privateImage = (value: string, apiBase: string, origin: string): boolean => {
   const url = new URL(value, origin);
   return url.origin === new URL(apiBase, origin).origin &&
-    /^\/api\/v1\/(items\/\d+\/images\/\d+\/content|reports\/\d+\/images\/\d+)$/.test(url.pathname);
+    /^\/api\/v1\/(items\/\d+\/images\/\d+\/content|reports\/\d+\/images\/\d+|conversations\/\d+\/images\/[a-f0-9-]{36})$/.test(url.pathname);
 };
 export const adaptPayload = (value: unknown, apiBase: string, origin: string): unknown => {
   if (Array.isArray(value)) return value.map(item => adaptPayload(item, apiBase, origin));
@@ -38,7 +38,7 @@ export const itemQuery = (params: Record<string, unknown> = {}): Record<string, 
   return Object.fromEntries(Object.entries({
     q: params.q || params.query, tradeType: params.tradeType || params.type,
     categoryId: params.categoryId || (/^\d+$/.test(String(params.category || '')) ? Number(params.category) : undefined),
-    subjectId: params.subjectId, universityId: params.universityId,
+    subjectId: params.subjectId, subjectCode: params.subjectCode, authorId: params.authorId, universityId: params.universityId,
     campusId: params.campusId || (/^\d+$/.test(String(params.campus || '')) ? Number(params.campus) : undefined),
     minPrice: params.minPrice, maxPrice: params.maxPrice, minCondition: params.minCondition,
     sort: sort[String(params.sort)] || 'newest', page: params.page ?? 0, size: params.size ?? 20,

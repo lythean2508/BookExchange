@@ -1,5 +1,5 @@
-import { AxiosError } from 'axios';
-import { ApiErrorResponse, ApiResponse, PaginatedResponse } from '@/types/api';
+import type { AxiosError } from 'axios';
+import type { ApiErrorResponse, ApiResponse, PaginatedResponse } from '@/types/api';
 
 /**
  * Chuẩn hóa phản hồi thành công từ Backend Spring Boot về ApiResponse<T> hoặc PaginatedResponse<T>
@@ -32,6 +32,7 @@ export const normalizeApiResponse = <T>(rawData: unknown, path?: string): ApiRes
       size?: number;
       totalElements?: number;
       totalPages?: number;
+      unreadCount?: number;
     };
 
     const page = pageData.page ?? 0;
@@ -44,6 +45,7 @@ export const normalizeApiResponse = <T>(rawData: unknown, path?: string): ApiRes
       message: 'Thành công',
       data: pageData.content as unknown as T,
       meta: {
+        ...(typeof pageData.unreadCount === 'number' ? { unreadCount: pageData.unreadCount } : {}),
         page,
         limit,
         totalItems,

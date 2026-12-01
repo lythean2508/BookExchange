@@ -1,21 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useToast } from '@/components/feedback/Toast';
-import { postKeys } from '@/features/posts/hooks/postKeys';
-import { profileKeys } from '@/features/profile/hooks/profileKeys';
 
 import { offerApi } from '../api/offerApi';
 import { OfferReviewPayload } from '../types';
-import { offerKeys } from './offerKeys';
-
-const invalidateOfferRelatedQueries = (
-  queryClient: ReturnType<typeof useQueryClient>
-) => {
-  queryClient.invalidateQueries({ queryKey: offerKeys.all });
-  queryClient.invalidateQueries({ queryKey: postKeys.myExchanges() });
-  queryClient.invalidateQueries({ queryKey: postKeys.exchangeRequests() });
-  queryClient.invalidateQueries({ queryKey: profileKeys.all });
-};
+import { invalidateOfferRelatedQueries } from './invalidateOfferQueries';
 
 export const useDecideOffer = () => {
   const queryClient = useQueryClient();
@@ -34,7 +23,7 @@ export const useDecideOffer = () => {
       showToast({
         type: 'success',
         message: variables.accept
-          ? 'Đã chấp nhận đề xuất. Hai bên thống nhất điểm hẹn qua tin nhắn.'
+          ? 'Đã chấp nhận đề xuất. Mở chi tiết giao dịch để chọn điểm hẹn trên bản đồ.'
           : 'Đã từ chối đề xuất trao đổi.',
       });
     },

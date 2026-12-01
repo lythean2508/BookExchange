@@ -89,3 +89,5 @@ export interface SecurityPasswordSectionProps {
   onUpdatePassword?: (currentPassword: string, newPassword: string) => Promise<void> | void;
   className?: string;
 }
+
+export * from './profileSidebar';

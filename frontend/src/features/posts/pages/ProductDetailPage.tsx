@@ -122,8 +122,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   if(isLoading)return <p role="status">Đang tải bài đăng…</p>;
   if(isError||!itemData)return <div className="p-8"><h1>Không tìm thấy bài đăng</h1><p>Bài đăng không tồn tại hoặc hiện không thể xem.</p><button onClick={()=>navigate('/posts')}>Quay lại danh sách</button></div>;
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-[#2D241E] font-body">
-      <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div className="page-stack">
+      <div className="w-full">
         {/* 1. Thanh Breadcrumbs Điều Hướng */}
         <ProductBreadcrumbs
           categoryName={itemData.category||'Danh mục'}

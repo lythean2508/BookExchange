@@ -88,7 +88,7 @@ export const PostListPage: React.FC = () => {
   return (
     <div className="w-full flex flex-col lg:flex-row gap-6 items-start font-body">
       {/* Cột trái: Bộ lọc nâng cao trên Desktop */}
-      <div className="hidden lg:block w-[270px] shrink-0">
+      <div className="hidden lg:block w-[248px] shrink-0 sticky top-[164px]">
         <PostFilterSidebar
           filters={filters}
           courseInputRef={courseInputRef}

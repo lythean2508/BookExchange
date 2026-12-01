@@ -1,4 +1,4 @@
-import { GetMyOffersParams } from '../types';
+import type { GetMyOffersParams } from '../types';
 
 export const offerKeys = {
   all: ['offers'] as const,

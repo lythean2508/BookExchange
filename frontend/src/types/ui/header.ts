@@ -41,3 +41,5 @@ export interface AccountDropdownProps {
 }
 
 export type UserMenuDropdownProps = AccountDropdownProps;
+
+export interface NavbarProps { onSearch?: (query: string) => void; onPostClick?: () => void; onSelectItem?: (item: import('./campusSearchBar').SearchItemResult) => void; }

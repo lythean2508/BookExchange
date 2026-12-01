@@ -29,6 +29,7 @@ export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
     selectConversation,
     closeChatWindow,
     sendMessage,
+    sendImage,
     scheduleMeetup,
   } = useChat();
 
@@ -102,12 +103,14 @@ export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
       {isChatWindowOpen && (
         <div className="fixed bottom-4 right-4 sm:right-6 z-50">
           <FloatingChatWindow
+            key={activeConversation.conversation_id}
             isOpen={isChatWindowOpen}
             onClose={closeChatWindow}
             conversation={activeConversation}
             messages={currentMessages}
             currentUserId={Number(user?.id)||0}
             onSendMessage={sendMessage}
+            onSendImage={sendImage}
             onScheduleMeetup={scheduleMeetup}
           />
         </div>

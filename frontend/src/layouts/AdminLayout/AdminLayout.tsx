@@ -44,7 +44,7 @@ export const AdminLayout: React.FC = () => {
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto">
+        <main className="page-container app-main">
           <Outlet context={outletContext} />
         </main>
       </div>

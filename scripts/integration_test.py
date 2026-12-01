@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import socketserver
 import subprocess
 import threading
@@ -27,6 +28,10 @@ parser.add_argument('--pg-port', default='15432')
 parser.add_argument('--java', default='java')
 parser.add_argument('--ui-hold', action='store_true', help='Keep the isolated server for manual UI checks until target/ui-qa.stop exists (max 30 minutes).')
 args = parser.parse_args()
+with socket.socket() as port_check:
+    port_check.settimeout(0.3)
+    if port_check.connect_ex(('127.0.0.1', 18083)) == 0:
+        raise RuntimeError('Integration port 18083 is occupied. Stop that QA instance before starting another suite.')
 root = Path(__file__).resolve().parents[1]
 schema = 'bookexchange_test_' + secrets.token_hex(6)
 
@@ -97,7 +102,7 @@ environment.update(DB_URL=jdbc_url,
     STUDENT_EMAIL_DOMAINS='1=student.test;2=other.test', MAIL_PROVIDER='SMTP', ALLOW_PERSONAL_EMAIL='false', SMTP_HOST='127.0.0.1',
     SMTP_PORT=str(server.server_address[1]), SMTP_AUTH='false', SMTP_STARTTLS='false', SMTP_STARTTLS_REQUIRED='false',
     SPRING_PROFILES_ACTIVE='integration', SMTP_TEST_CONNECTION='false', UPLOAD_DIRECTORY=str(root/'target'/schema/'uploads'),
-    SERVER_PORT='18083', SERVER_ADDRESS='127.0.0.1', MAIL_FROM='test@student.test')
+    SERVER_PORT='18083', SERVER_ADDRESS='127.0.0.1', MAIL_FROM='test@student.test', GEOAPIFY_API_KEY='')
 log_path = root / 'target' / 'integration-server.log'
 results = []
 
@@ -235,7 +240,8 @@ with log_path.open('w', encoding='utf-8') as log:
         request('DELETE',f'/items/{item_id}/images/{last}',token=token,expected=204)
         updated=request('GET',f'/items/{item_id}',token=token)
         assert len(updated['images'])==5 and sum(x['isThumbnail'] for x in updated['images'])==1
-        assert len(list((root/'target'/schema/'uploads').glob('*.jpg')))==5
+        assert sql(f'SELECT COUNT(*) FROM ITEM_IMAGE_CONTENTS b JOIN ITEM_IMAGES i ON i.image_id=b.image_id WHERE i.item_id={item_id}',True)=='5'
+        assert sql(f'SELECT COUNT(*) FROM ITEM_IMAGE_CONTENTS WHERE image_id={last}',True)=='0'
         image_url=updated['images'][0]['url']
         request('GET',image_url.removeprefix('/api/v1'),expected=404)
         request('PUT',f'/admin/items/{item_id}/moderation',dict(approve=True),admin)
@@ -269,6 +275,10 @@ with log_path.open('w', encoding='utf-8') as log:
         passed('Evidence migration upgrades existing reports and runs twice without data loss')
         from report_images_checks import run as run_report_images
         run_report_images(request,sql,passed,token,other,admin,png)
+        from frontend_regression_checks import run as run_frontend_regressions
+        run_frontend_regressions(request,sql,passed,token,other)
+        from backend_completion_checks import run as run_backend_completion
+        run_backend_completion(request,sql,passed,token,other,admin,png,bool(args.psql))
         request('POST','/me/change-password',dict(currentPassword=login['password'],newPassword='Changed123!'),token)
         request('GET','/me',token=token,expected=401)
         login['password']='Changed123!'

@@ -26,6 +26,15 @@ public class SchemaCheck {
             db.queryForList("SELECT message_id,conversation_id,sender_id,content,message_type,is_read,created_at FROM MESSAGES WHERE 1=0");
             db.queryForList("SELECT item_id,user_id,title,description,trade_type,price,item_condition,status,approved_by FROM ITEMS WHERE 1=0");
             db.queryForList("SELECT image_id,item_id,image_url,image_position,is_thumbnail,thumbnail_item_id FROM ITEM_IMAGES WHERE 1=0");
+            db.queryForList("SELECT user_id,version FROM USER_AUTH_VERSIONS WHERE 1=0");
+            db.queryForList("SELECT lock_name FROM ADMIN_LOCKS WHERE 1=0");
+            db.queryForList("SELECT note_id,user_id,admin_id,note FROM USER_ADMIN_NOTES WHERE 1=0");
+            db.queryForList("SELECT announcement_id,request_key,payload_hash,actor_id,recipient_count FROM ADMIN_ANNOUNCEMENTS WHERE 1=0");
+            db.queryForList("SELECT log_id,actor_id,action,target_type,target_id,summary FROM AUDIT_LOGS WHERE 1=0");
+            db.queryForList("SELECT image_id,image_data FROM ITEM_IMAGE_CONTENTS WHERE 1=0");
+            db.queryForList("SELECT image_id,message_id,conversation_id,image_data FROM CHAT_IMAGES WHERE 1=0");
+            db.queryForList("SELECT campus_id,latitude,longitude FROM CAMPUS_LOCATIONS WHERE 1=0");
+            db.queryForList("SELECT request_id,latitude,longitude,version FROM EXCHANGE_MEETINGS WHERE 1=0");
             if (dialect.postgres()) {
                 if (db.queryForObject("""
                     SELECT COUNT(*) FROM pg_indexes WHERE schemaname='bookexchange' AND tablename='items'

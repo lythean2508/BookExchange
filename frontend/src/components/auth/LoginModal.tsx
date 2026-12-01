@@ -91,12 +91,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               id: response.data.user.id,
               email: response.data.user.email,
               name: response.data.user.name,
-              school: response.data.user.school || 'ĐHQG-HCM',
+              school: response.data.user.school ?? '',
               role: response.data.user.role === 'ADMIN' ? 'ADMIN' : 'STUDENT',
               avatarInitial:
                 response.data.user.avatarInitial ||
                 response.data.user.name.charAt(0).toUpperCase(),
-              reputationRating: response.data.user.reputationRating || 5.0,
+              reputationRating: response.data.user.reputationRating ?? 0,
             });
           }
           onClose();

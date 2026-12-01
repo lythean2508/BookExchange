@@ -20,6 +20,8 @@ test('Bearer tokens are eligible only for exact, trusted image endpoints',()=>{
  assert.equal(privateImage('https://evil.example/api/v1/reports/2/images/9',...args),false);
  assert.equal(privateImage('https://api.example/api/v1/reports/2/images/9/extra',...args),false);
  assert.equal(privateImage('https://api.example/api/v1/me',...args),false);
+ assert.equal(privateImage('https://api.example/api/v1/conversations/7/images/12345678-1234-1234-1234-123456789abc',...args),true);
+ assert.equal(privateImage('https://evil.example/api/v1/conversations/7/images/12345678-1234-1234-1234-123456789abc',...args),false);
 });
 test('search emits actual backend keys without inventing numeric catalogue IDs',()=>{
  assert.deepEqual(itemQuery({query:'Giải tích',type:'SALE',category:'7',campus:'3',sort:'price_asc',page:2,size:10}),{q:'Giải tích',tradeType:'SALE',categoryId:7,campusId:3,sort:'priceAsc',page:2,size:10});

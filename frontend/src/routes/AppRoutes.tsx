@@ -1,5 +1,3 @@
-import { ENV } from '@/configs/env';
-import { AdminSubmodulePlaceholderPage } from '@/features/admin/pages/AdminSubmodulePlaceholderPage';
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { MainLayout } from '@/layouts/MainLayout';
@@ -28,9 +26,9 @@ const MyOffersPage = lazy(() => import('@/pages/MyOffers'));
 const AdminDashboardPage = lazy(() => import('@/features/admin/pages/LiveDashboard'));
 const AdminPostsPage = lazy(() => import('@/features/admin/pages/LiveAdminPosts'));
 const AdminReportsPage = lazy(() => import('@/features/admin/pages/LiveAdminReports'));
-const AdminUsersPage = lazy(() => import('@/pages/Admin/Users'));
-const AdminCategoriesPage = lazy(() => import('@/pages/Admin/Categories'));
-const AdminLogsPage = lazy(() => import('@/pages/Admin/Logs'));
+const AdminUsersPage = lazy(() => import('@/features/admin/pages/LiveAdminUsers'));
+const AdminCategoriesPage = lazy(() => import('@/features/admin/pages/LiveAdminCatalog'));
+const AdminLogsPage = lazy(() => import('@/features/admin/pages/LiveAdminLogs'));
 const ProductDetailPage = lazy(() => import('@/pages/PostDetail'));
 const NotFoundPage = lazy(() => import('@/pages/NotFound'));
 
@@ -154,8 +152,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="dashboard" element={<AdminDashboardPage />} />
           <Route path="posts" element={<AdminPostsPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
-          <Route path="users" element={ENV.USE_MOCK ? <AdminUsersPage /> : <AdminSubmodulePlaceholderPage />} />
-          <Route path="categories" element={ENV.USE_MOCK ? <AdminCategoriesPage /> : <AdminSubmodulePlaceholderPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="categories" element={<AdminCategoriesPage />} />
           <Route path="logs" element={<AdminLogsPage />} />
         </Route>
       </Routes>

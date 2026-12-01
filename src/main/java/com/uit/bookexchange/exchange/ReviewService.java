@@ -12,6 +12,8 @@ import com.uit.bookexchange.api.WriteTransactions;
 
 @Service
 public class ReviewService {
+    @org.springframework.beans.factory.annotation.Autowired private com.uit.bookexchange.notification.NotificationService notifications;
+
     private final JdbcTemplate db;
     private final ExchangeService exchanges;
     private final WriteTransactions transactions;
@@ -49,6 +51,7 @@ public class ReviewService {
                     SELECT ROUND(AVG(rating),2) FROM REVIEWS WHERE reviewee_id=?
                 ) WHERE user_id=?
                 """, reviewee, reviewee);
+            notifications.send(reviewee,"Bạn nhận được đánh giá mới","Đối tác đã đánh giá giao dịch #"+requestId+".","REVIEW",reviewId);
             return db.queryForMap("""
                 SELECT review_id AS "reviewId", request_id AS "requestId", reviewer_id AS "reviewerId",
                     reviewee_id AS "revieweeId", rating, comment, created_at AS "createdAt"

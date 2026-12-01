@@ -53,9 +53,15 @@ public class DashboardController {
             GROUP BY s.subject_id,s.university_id,s.subject_code,s.subject_name
             ORDER BY COUNT(*) DESC,s.subject_id LIMIT ?
             """, start, end, top);
-        return Map.of("from", from, "to", to, "newItems", newItems, "pendingItems", pendingItems,
-            "openReports", reportCounts.get("openReports"), "reportedItems", reportCounts.get("reportedItems"),
-            "exchangeRequests", total, "completedExchanges", completed, "exchangeSuccessRate", rate,
-            "topSubjects", topSubjects);
+        var result=new java.util.LinkedHashMap<String,Object>();
+        result.putAll(Map.of("from",from,"to",to,"newItems",newItems,"pendingItems",pendingItems,
+            "openReports",reportCounts.get("openReports"),"reportedItems",reportCounts.get("reportedItems"),
+            "exchangeRequests",total,"completedExchanges",completed,"exchangeSuccessRate",rate,"topSubjects",topSubjects));
+        long newMembers=db.queryForObject("SELECT COUNT(*) FROM USERS WHERE created_at>=? AND created_at<?",Long.class,start,end);
+        long gifts=db.queryForObject("SELECT COUNT(*) FROM ITEMS WHERE trade_type='GIVEAWAY' AND created_at>=? AND created_at<?",Long.class,start,end);
+        result.put("newMembers",newMembers);result.put("giveawayItems",gifts);
+        result.put("giveawayShare",newItems==0?BigDecimal.ZERO:BigDecimal.valueOf(gifts).movePointRight(2).divide(BigDecimal.valueOf(newItems),2,RoundingMode.HALF_UP));
+        result.put("dailyItems",db.queryForList("SELECT CAST(created_at AS DATE) AS day,COUNT(*) AS count FROM ITEMS WHERE created_at>=? AND created_at<? GROUP BY CAST(created_at AS DATE) ORDER BY CAST(created_at AS DATE)",start,end));
+        return result;
     }
 }

@@ -16,7 +16,7 @@ export const DetailedDescriptionSection: React.FC<DetailedDescriptionSectionProp
 }) => {
   return (
     <section
-      className={`bg-white rounded-[14px] border border-border-card p-5 sm:p-6 shadow-[0px_2px_8px_rgba(45,36,30,0.05)] transition-all ${className}`}
+      className={`ui-panel transition-all ${className}`}
     >
       {/* Header */}
       <div className="flex items-center justify-between">

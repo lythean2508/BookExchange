@@ -13,6 +13,18 @@ Nguồn giao diện: [repository UniPass của Bình](https://github.com/nguyenh
 | Lý Thế An | 24520001 | Backend, thiết kế dữ liệu và triển khai API |
 | Nguyễn Huy Bình | 24520197 | Thiết kế giao diện và tích hợp frontend theo phân công đề cương |
 
+## Hoàn thiện backend và API bản đồ — 01/12/2026
+
+OpenAPI **1.7.0** bổ sung quản lý tài khoản/danh mục, nhật ký Admin, thông báo thực tế và gửi hàng loạt có chống trùng, duyệt bài theo nhóm, upload ảnh chat và API định vị/điểm hẹn. Ảnh bài đăng mới được lưu trong database; migration cộng thêm tự chạy khi khởi động. Xem [hướng dẫn backend, map và cấu hình Geoapify](BACKEND-COMPLETION.md).
+
+Điền `GEOAPIFY_API_KEY` trong `.env` backend để bật tìm địa chỉ/tra ngược. Không có key, backend và các API tọa độ/điểm hẹn vẫn hoạt động. Khởi động lại `.\run.ps1`, mở `/docs/index.html` để thử hợp đồng API mới.
+
+**Chọn điểm hẹn trên giao diện:** đăng nhập → **Đề xuất & giao dịch** → **Xem chi tiết kèo** → **Chọn điểm hẹn**. Tìm địa chỉ tại Việt Nam, thả/kéo ghim, dùng GPS khi bạn cấp quyền hoặc nhập tọa độ; nhập địa chỉ và giờ hẹn tương lai rồi **Lưu điểm hẹn**. Hai bên xem cùng điểm đã lưu và bấm **Chỉ đường đến điểm hẹn đã lưu** để mở Google Maps. Chỉ sửa trước khi một bên xác nhận bàn giao; giao diện báo xung đột nếu đối tác vừa cập nhật. Key Geoapify chỉ nằm ở backend.
+
+Các API bổ sung đã có giao diện thật: Admin quản lý tài khoản/ghi chú/vai trò, bốn nhóm danh mục và tọa độ cơ sở, nhật ký, duyệt nhóm, gửi thông báo; chuông thông báo có lọc/đánh dấu đã đọc; chat có upload ảnh riêng tư; điểm hẹn có tính khoảng cách. Xem [đối chiếu 85 thao tác REST với màn hình](FRONTEND-API-COVERAGE.md).
+
+Kiểm chứng mới nhất: 27 kiểm thử frontend, 63 nhóm tích hợp MySQL và 14 nhóm kiểm chứng trình duyệt/lưu dữ liệu trên database riêng đạt; trước đó 67 kiểm thử Java và 63 nhóm tích hợp PostgreSQL đạt. Các kết quả chi tiết nằm trong [biên bản tích hợp](INTEGRATION-REVIEW.md).
+
 ## Tiến độ Sprint 1–8
 
 Các mốc dưới đây theo đề cương năm 2026. Bảng ghi kết quả của nhóm ở giai đoạn thiết kế và phần backend có thể đối chiếu trong kho mã.
