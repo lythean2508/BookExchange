@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ROUTES } from '@/constants/routes';
 import { useAuth } from '@/context/AuthContext';
+import { Avatar } from '@/components/ui/Avatar';
 import type { ProfileSidebarProps, ProfileSidebarTab } from '../types';
 export type { ProfileSidebarProps, ProfileSidebarTab } from '../types';
 
@@ -25,7 +26,7 @@ export function ProfileSidebar({
   className = '',
 }: ProfileSidebarProps) {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const tabs = [
     { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
     {
@@ -61,9 +62,7 @@ export function ProfileSidebar({
   return (
     <aside className={`account-sidebar ui-panel !p-4 ${className}`}>
       <div className="flex items-center gap-3 p-2 pb-5 border-b border-border-card mb-3">
-        <span className="w-11 h-11 rounded-2xl bg-[#E8EADC] text-[#456047] grid place-items-center font-heading font-bold shrink-0">
-          {fullName.trim().charAt(0) || 'U'}
-        </span>
+        <Avatar src={user?.avatarUrl} name={fullName} className="w-11 h-11 rounded-2xl" />
         <div className="min-w-0">
           <h2 className="font-semibold text-sm truncate">
             {fullName || 'Tài khoản UniPass'}

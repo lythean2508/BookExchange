@@ -20,6 +20,12 @@ public class ImageStorage {
         root=Path.of(directory).toAbsolutePath().normalize();
     }
     public byte[] compress(MultipartFile file) {
+        return compress(file,1600);
+    }
+    public byte[] compressAvatar(MultipartFile file) {
+        return compress(file,512);
+    }
+    private byte[] compress(MultipartFile file, int maximumSide) {
         if (file.isEmpty() || file.getSize()>5*1024*1024)
             throw ApiException.bad("Mỗi ảnh phải có dung lượng từ 1 byte đến 5 MB.");
         try (var input=ImageIO.createImageInputStream(new ByteArrayInputStream(file.getBytes()))) {
@@ -34,7 +40,7 @@ public class ImageStorage {
                 if (width<=0 || height<=0 || (long)width*height>20_000_000)
                     throw ApiException.bad("Ảnh vượt giới hạn 20 megapixel.");
                 BufferedImage source=reader.read(0);
-                double scale=Math.min(1.0,1600.0/Math.max(width,height));
+                double scale=Math.min(1.0,(double)maximumSide/Math.max(width,height));
                 var target=new BufferedImage(Math.max(1,(int)(width*scale)),Math.max(1,(int)(height*scale)),BufferedImage.TYPE_INT_RGB);
                 var g=target.createGraphics();
                 try {

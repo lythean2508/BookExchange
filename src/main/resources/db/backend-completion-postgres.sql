@@ -95,3 +95,16 @@ CREATE TABLE IF NOT EXISTS user_auth_versions (
 );
 ALTER TABLE user_auth_versions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON user_auth_versions FROM PUBLIC;
+
+CREATE TABLE IF NOT EXISTS user_google_accounts (
+    user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+    google_subject VARCHAR(255) NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS user_avatars (
+    user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+    version VARCHAR(36) NOT NULL,
+    image_data BYTEA NOT NULL CHECK (OCTET_LENGTH(image_data) BETWEEN 1 AND 5242880)
+);
+ALTER TABLE user_google_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_avatars ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON user_google_accounts, user_avatars FROM PUBLIC;

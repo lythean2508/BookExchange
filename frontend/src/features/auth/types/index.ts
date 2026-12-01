@@ -26,6 +26,21 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface GoogleCredential {
+  credential: string;
+  nonce: string;
+}
+
+export interface GoogleChallenge {
+  clientId: string | null;
+  nonce: string | null;
+}
+
+export interface GoogleAccountStatus {
+  enabled: boolean;
+  linked: boolean;
+}
+
 /**
  * Payload xác minh email bằng mã OTP (POST /api/v1/auth/verify-email)
  */
@@ -63,6 +78,7 @@ export interface AuthUserSummary {
   role?: 'STUDENT' | 'ADMIN' | 'MEMBER';
   status?: 'ACTIVE' | 'PENDING_VERIFICATION' | 'LOCKED';
   avatarInitial?: string;
+  avatarUrl?: string;
   reputationRating?: number;
 }
 

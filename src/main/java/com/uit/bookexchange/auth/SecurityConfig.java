@@ -54,6 +54,8 @@ public class SecurityConfig {
                     "/login","/register","/verify-otp","/forgot-password","/reset-password",
                     "/auth/**","/posts","/posts/**","/profile","/profile/**","/my-offers","/chat","/admin","/admin/**").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/verify-email","/api/v1/auth/resend-verification","/api/v1/auth/forgot-password","/api/v1/auth/reset-password").permitAll()
+                .requestMatchers(HttpMethod.POST,"/api/v1/auth/google","/api/v1/auth/google/challenge").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/v1/users/{userId}/avatar/{image}").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/health","/api/v1/maps/config","/api/v1/maps/campuses").permitAll()
                 .requestMatchers(HttpMethod.GET,"/ws/chat").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/items","/api/v1/items/**","/api/v1/item-catalog").permitAll()

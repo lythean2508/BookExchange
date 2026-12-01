@@ -19,6 +19,7 @@ export interface HeaderUser {
   school: string;
   reputationRating: number;
   avatarInitial: string;
+  avatarUrl?: string;
   role?: 'STUDENT' | 'ADMIN';
   studentId?: string;
 }

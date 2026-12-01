@@ -33,7 +33,12 @@ public class ProfileController {
     @PutMapping @Transactional
     public Object update(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody Update r) {
         var p=users.profile(id(jwt)); users.validateSchool(p.universityId(),r.campusId());
-        db.update("UPDATE USERS SET full_name=?,phone=?,avatar=?,campus_id=? WHERE user_id=?",r.fullName().trim(),r.phone(),r.avatar(),r.campusId(),id(jwt));
+        // Tải ảnh lên và xóa ảnh quản lý bằng endpoint avatar riêng.
+        db.update("""
+            UPDATE USERS SET full_name=?,phone=?,
+                avatar=CASE WHEN avatar LIKE '/api/v1/users/%/avatar/%' THEN avatar ELSE ? END,
+                campus_id=? WHERE user_id=?
+            """,r.fullName().trim(),r.phone(),r.avatar(),r.campusId(),id(jwt));
         return users.profile(id(jwt));
     }
     @PostMapping("/change-password")

@@ -27,6 +27,8 @@ public class SchemaCheck {
             db.queryForList("SELECT item_id,user_id,title,description,trade_type,price,item_condition,status,approved_by FROM ITEMS WHERE 1=0");
             db.queryForList("SELECT image_id,item_id,image_url,image_position,is_thumbnail,thumbnail_item_id FROM ITEM_IMAGES WHERE 1=0");
             db.queryForList("SELECT user_id,version FROM USER_AUTH_VERSIONS WHERE 1=0");
+            db.queryForList("SELECT user_id,google_subject FROM USER_GOOGLE_ACCOUNTS WHERE 1=0");
+            db.queryForList("SELECT user_id,version,image_data FROM USER_AVATARS WHERE 1=0");
             db.queryForList("SELECT lock_name FROM ADMIN_LOCKS WHERE 1=0");
             db.queryForList("SELECT note_id,user_id,admin_id,note FROM USER_ADMIN_NOTES WHERE 1=0");
             db.queryForList("SELECT announcement_id,request_key,payload_hash,actor_id,recipient_count FROM ADMIN_ANNOUNCEMENTS WHERE 1=0");

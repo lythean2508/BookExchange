@@ -25,11 +25,12 @@ export const adaptPayload = (value: unknown, apiBase: string, origin: string): u
     result.url = result.imageUrl;
   }
   if (typeof data.thumbnailUrl === 'string') result.thumbnailUrl=assetUrl(data.thumbnailUrl,apiBase,origin);
+  if (typeof data.avatar === 'string' && data.avatar) result.avatar = assetUrl(data.avatar, apiBase, origin);
   if ('itemId' in data && 'tradeType' in data && 'description' in data) {
     result.type = data.tradeType;
     result.category = data.categoryName || '';
     result.courseCode = data.subjectCode || '';
-    result.author = data.owner ? { ...(data.owner as object), universityShort: data.universityName || '' } : undefined;
+    result.author = result.owner ? { ...(result.owner as object), universityShort: data.universityName || '' } : undefined;
   }
   return result;
 };

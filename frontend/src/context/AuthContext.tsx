@@ -3,6 +3,7 @@ import {useQueryClient} from '@tanstack/react-query';
 import type {AuthUser,AuthContextType} from '@/types/auth';
 import {tokenStorage} from '@/utils/tokenStorage';
 import {authApi} from '@/features/auth/api/authApi';
+import {profileToAuthUser} from '@/features/auth/utils/profileToAuthUser';
 
 const Context=createContext<AuthContextType|undefined>(undefined);
 export function AuthProvider({children}:{children:ReactNode}) {
@@ -15,7 +16,7 @@ export function AuthProvider({children}:{children:ReactNode}) {
   if(!initialToken){setLoading(false);return;}
   authApi.getMe().then(({data:p})=>{
    if(cancelled||tokenStorage.getAccessToken()!==initialToken)return;
-   login({id:String(p.userId),email:p.email,name:p.fullName,school:'',studentId:p.studentCode,reputationRating:p.trustScore??0,avatarInitial:p.fullName.charAt(0),role:p.role==='ADMIN'?'ADMIN':'STUDENT'});
+   login(profileToAuthUser(p));
   }).catch(()=>{if(!cancelled&&tokenStorage.getAccessToken()===initialToken)logout();}).finally(()=>{if(!cancelled)setLoading(false);});
   return()=>{cancelled=true;};
  },[login,logout]);

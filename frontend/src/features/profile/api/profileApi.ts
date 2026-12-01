@@ -6,6 +6,13 @@ import { BackendItem } from '@/features/posts/types';
 import { ChangePasswordRequest, UpdateProfileRequest, UserReputationDTO } from '../types';
 
 export const profileApi = {
+  uploadAvatar: (file: File): Promise<ApiResponse<UserProfileDTO>> => {
+    const form = new FormData();
+    form.append('file', file);
+    return axiosClient.post('/me/avatar', form);
+  },
+  removeAvatar: (): Promise<ApiResponse<UserProfileDTO>> =>
+    axiosClient.delete('/me/avatar'),
   /**
    * Xem hồ sơ của tôi (GET /api/v1/me)
    */

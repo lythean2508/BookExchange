@@ -9,9 +9,22 @@ import {
   ResetRequest,
   AuthTokenResponse,
   UserProfileDTO,
+  GoogleCredential,
+  GoogleChallenge,
+  GoogleAccountStatus,
 } from '../types';
 
 export const authApi = {
+  googleChallenge: (): Promise<ApiResponse<GoogleChallenge>> =>
+    axiosClient.post('/auth/google/challenge'),
+  loginGoogle: (input: GoogleCredential): Promise<ApiResponse<AuthTokenResponse>> =>
+    axiosClient.post('/auth/google', input),
+  googleStatus: (): Promise<ApiResponse<GoogleAccountStatus>> =>
+    axiosClient.get('/me/google'),
+  linkGoogle: (input: GoogleCredential): Promise<ApiResponse<GoogleAccountStatus>> =>
+    axiosClient.post('/me/google', input),
+  unlinkGoogle: (): Promise<ApiResponse<GoogleAccountStatus>> =>
+    axiosClient.delete('/me/google'),
   /**
    * Lấy hồ sơ tài khoản đang đăng nhập (GET /api/v1/me)
    */

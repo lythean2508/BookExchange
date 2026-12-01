@@ -21,6 +21,7 @@ export interface AuthUser {
   school: string;
   reputationRating: number;
   avatarInitial: string;
+  avatarUrl?: string;
   role: 'STUDENT' | 'ADMIN';
 }
 

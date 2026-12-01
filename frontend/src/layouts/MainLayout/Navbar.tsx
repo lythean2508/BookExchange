@@ -84,6 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       school: loggedInUser.school,
       reputationRating: loggedInUser.reputationRating,
       avatarInitial: loggedInUser.avatarInitial,
+      avatarUrl: loggedInUser.avatarUrl,
       role: loggedInUser.role || 'STUDENT',
     });
     setIsLoginModalOpen(false);
@@ -108,6 +109,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (!user) return null;
     return {
       fullName: user.name,
+      avatarUrl: user.avatarUrl,
       email: user.email,
       campusLocation: user.school || 'Tài khoản UniPass',
       isVerifiedStudent: false,

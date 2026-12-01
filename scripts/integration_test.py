@@ -102,7 +102,7 @@ environment.update(DB_URL=jdbc_url,
     STUDENT_EMAIL_DOMAINS='1=student.test;2=other.test', MAIL_PROVIDER='SMTP', ALLOW_PERSONAL_EMAIL='false', SMTP_HOST='127.0.0.1',
     SMTP_PORT=str(server.server_address[1]), SMTP_AUTH='false', SMTP_STARTTLS='false', SMTP_STARTTLS_REQUIRED='false',
     SPRING_PROFILES_ACTIVE='integration', SMTP_TEST_CONNECTION='false', UPLOAD_DIRECTORY=str(root/'target'/schema/'uploads'),
-    SERVER_PORT='18083', SERVER_ADDRESS='127.0.0.1', MAIL_FROM='test@student.test', GEOAPIFY_API_KEY='')
+    SERVER_PORT='18083', SERVER_ADDRESS='127.0.0.1', MAIL_FROM='test@student.test', GEOAPIFY_API_KEY='', GOOGLE_CLIENT_ID='')
 log_path = root / 'target' / 'integration-server.log'
 results = []
 
@@ -168,12 +168,21 @@ with log_path.open('w', encoding='utf-8') as log:
         assert request('GET','/me',token=token)['fullName'] == 'An Updated'
         assert request('GET','/me/reputation',token=token)['reviewCount'] == 0
         passed('Profile update and basic reputation work')
+        challenge = request('POST','/auth/google/challenge')
+        assert challenge.get('clientId') is None and challenge.get('nonce') is None
+        credential = dict(credential='example',nonce='example')
+        request('POST','/auth/google',credential,expected=503)
+        request('POST','/me/google',credential,expected=401)
+        assert request('GET','/me/google',token=token) == dict(enabled=False,linked=False)
+        passed('Google login is disabled without configuration; account linking requires authentication')
         # Sprint 5: fixture accounts are created ONLY in this isolated database.
         sql("INSERT INTO CATEGORIES(category_name) VALUES('Books'); INSERT INTO SUBJECTS(university_id,subject_code,subject_name) VALUES(1,'IT001','Programming'),(2,'OTHER','Other');", True)
         for address, code, role in [('other@student.test','TESTOTHER','MEMBER'),('admin@student.test','TESTADMIN','ADMIN')]:
             sql(f"INSERT INTO USERS(role_id,university_id,campus_id,student_code,full_name,email,password,status) SELECT r.role_id,1,1,'{code}','Fixture','{address}',u.password,'ACTIVE' FROM USERS u CROSS JOIN ROLES r WHERE u.email='an@student.test' AND r.role_name='{role}';",True)
         other=request('POST','/auth/login',dict(email='other@student.test',password='Password123!'))['accessToken']
         admin=request('POST','/auth/login',dict(email='admin@student.test',password='Password123!'))['accessToken']
+        from account_integration_checks import check_avatar
+        check_avatar(request, passed, token, other)
         item=dict(title='Calculus textbook',description='University calculus textbook for students',categoryId=1,subjectId=1,campusId=1,tradeType='SALE',price=50000,itemCondition=90)
         request('POST','/items',item,expected=401)
         request('POST','/items',dict(item,tradeType='GIVEAWAY'),token,400)

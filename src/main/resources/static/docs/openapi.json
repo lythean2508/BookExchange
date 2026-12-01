@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "BookExchange — API Sprint 4 đến 8",
-    "version": "1.7.0",
-    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.\nBáo cáo vi phạm hỗ trợ multipart/form-data với tối đa 6 file JPEG/PNG bằng chứng, 5 MB/file. Ảnh lưu riêng tư trong database; đọc ảnh cần JWT của người gửi hoặc ADMIN.\n\nBản 1.7.0 bổ sung quản lý tài khoản/danh mục, nhật ký Admin, thông báo có idempotency, Geoapify/điểm hẹn và ảnh chat; ảnh bài đăng mới lưu bền vững trong database.",
+    "version": "1.8.0",
+    "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.\nBáo cáo vi phạm hỗ trợ multipart/form-data với tối đa 6 file JPEG/PNG bằng chứng, 5 MB/file. Ảnh lưu riêng tư trong database; đọc ảnh cần JWT của người gửi hoặc ADMIN.\n\nBản 1.7.0 bổ sung quản lý tài khoản/danh mục, nhật ký Admin, thông báo có idempotency, Geoapify/điểm hẹn và ảnh chat; ảnh bài đăng mới lưu bền vững trong database.\nBản 1.8.0 bổ sung đăng nhập Google cho tài khoản đã liên kết và quản lý ảnh đại diện.",
     "contact": {
       "name": "Lý Thế An"
     }
@@ -402,7 +402,7 @@
         ],
         "operationId": "updateProfile",
         "summary": "Cập nhật hồ sơ",
-        "description": "PUT thay fullName, phone, avatar, campusId. Bỏ qua hoặc gửi null ở trường tùy chọn sẽ xóa giá trị hiện tại. Không thay email, studentCode, universityId, role, status hoặc trustScore. Campus phải thuộc trường của tài khoản.",
+        "description": "PUT thay fullName, phone, campusId và URL ảnh đại diện cũ. Bỏ qua hoặc gửi null ở trường tùy chọn sẽ xóa giá trị hiện tại. Nếu đã tải ảnh đại diện vào hệ thống, dùng POST hoặc DELETE /api/v1/me/avatar để thay hoặc xóa ảnh đó. Không thay email, studentCode, universityId, role, status hoặc trustScore. Campus phải thuộc trường của tài khoản.",
         "responses": {
           "200": {
             "description": "Thành công.",
@@ -7885,6 +7885,308 @@
           }
         }
       }
+    },
+    "/api/v1/auth/google/challenge": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "summary": "Lấy cấu hình Google và nonce một lần",
+        "operationId": "createGoogleChallenge",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleChallenge"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều yêu cầu xác thực."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "tags": [
+          "Xác thực"
+        ],
+        "summary": "Đăng nhập bằng tài khoản Google đã liên kết",
+        "operationId": "loginGoogle",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Token Google hoặc nonce không hợp lệ."
+          },
+          "503": {
+            "description": "Google chưa được cấu hình."
+          },
+          "403": {
+            "description": "Chưa liên kết hoặc tài khoản không hợp lệ."
+          },
+          "429": {
+            "description": "Quá nhiều yêu cầu xác thực."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleCredential"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/google": {
+      "get": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "summary": "Xem trạng thái liên kết Google",
+        "operationId": "getGoogleLink",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAccountStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần đăng nhập."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "summary": "Liên kết Google có cùng email",
+        "operationId": "linkGoogle",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAccountStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần đăng nhập."
+          },
+          "400": {
+            "description": "Token Google hoặc nonce không hợp lệ."
+          },
+          "503": {
+            "description": "Google chưa được cấu hình."
+          },
+          "403": {
+            "description": "Email không khớp."
+          },
+          "409": {
+            "description": "Đã tồn tại liên kết."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleCredential"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "summary": "Hủy liên kết Google",
+        "operationId": "unlinkGoogle",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAccountStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần đăng nhập."
+          }
+        }
+      }
+    },
+    "/api/v1/me/avatar": {
+      "post": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "summary": "Tải hoặc thay ảnh đại diện",
+        "operationId": "uploadAvatar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần đăng nhập."
+          },
+          "400": {
+            "description": "Ảnh không hợp lệ."
+          },
+          "413": {
+            "description": "Tệp vượt giới hạn tải lên."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Một ảnh JPEG/PNG, tối đa 5 MB."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "summary": "Xóa ảnh đại diện",
+        "operationId": "removeAvatar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần đăng nhập."
+          }
+        }
+      }
+    },
+    "/api/v1/users/{userId}/avatar/{version}.jpg": {
+      "get": {
+        "tags": [
+          "Hồ sơ cá nhân"
+        ],
+        "summary": "Đọc ảnh đại diện công khai",
+        "operationId": "readAvatar",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ảnh không còn tồn tại."
+          }
+        },
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10575,6 +10877,50 @@
           "ids",
           "decision"
         ]
+      },
+      "GoogleCredential": {
+        "type": "object",
+        "required": [
+          "credential",
+          "nonce"
+        ],
+        "properties": {
+          "credential": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "ID token do Google Identity Services SDK cấp."
+          },
+          "nonce": {
+            "type": "string",
+            "maxLength": 36,
+            "description": "Nonce một lần lấy từ endpoint challenge."
+          }
+        }
+      },
+      "GoogleChallenge": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "nullable": true
+          },
+          "nonce": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "description": "Hai trường trả null khi đăng nhập Google chưa được bật."
+      },
+      "GoogleAccountStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "linked": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "responses": {
