@@ -14,6 +14,19 @@ import static com.uit.bookexchange.api.SqlSupport.insert;
 
 @Service
 public class ItemService {
+    // Public display metadata is joined in the page query; never include private email/student code.
+    private static final String DISPLAY_COLUMNS = """
+        i.*,u.full_name AS owner_name,u.trust_score AS owner_score,u.avatar AS owner_avatar,
+        c.campus_name AS campus_name,c.university_id AS university_id,
+        v.university_name AS university_name,cat.category_name AS category_name,
+        s.subject_code AS subject_code,s.subject_name AS subject_name
+        """;
+    private static final String DISPLAY_FROM = """
+        FROM ITEMS i JOIN CAMPUSES c ON c.campus_id=i.campus_id
+        JOIN USERS u ON u.user_id=i.user_id JOIN UNIVERSITIES v ON v.university_id=c.university_id
+        JOIN CATEGORIES cat ON cat.category_id=i.category_id
+        LEFT JOIN SUBJECTS s ON s.subject_id=i.subject_id
+        """;
     private final JdbcTemplate db;
     private final ImageStorage storage;
     private final DatabaseDialect dialect;
@@ -70,7 +83,9 @@ public class ItemService {
         db.update("UPDATE ITEMS SET status='PENDING',approved_by=NULL,rejection_reason=NULL WHERE item_id=?",id);
     }
     public Map<String,Object> detail(long id,Long user,boolean admin) {
-        var r=row(id,false);
+        var rows=db.queryForList("SELECT "+DISPLAY_COLUMNS+DISPLAY_FROM+" WHERE i.item_id=?",id);
+        if(rows.isEmpty())throw missing();
+        var r=rows.getFirst();
         if (!"AVAILABLE".equals(r.get("status")) && !admin && (user==null || number(r,"user_id")!=user)) throw missing();
         return itemResponse(r,images(id),user,admin);
     }
@@ -78,6 +93,14 @@ public class ItemService {
         var result=new LinkedHashMap<String,Object>();
         String[][] columns={{"itemId","item_id"},{"userId","user_id"},{"categoryId","category_id"},{"subjectId","subject_id"},{"campusId","campus_id"},{"title","title"},{"description","description"},{"tradeType","trade_type"},{"price","price"},{"desiredExchange","desired_exchange"},{"itemCondition","item_condition"},{"conditionNote","condition_note"},{"status","status"},{"createdAt","created_at"},{"updatedAt","updated_at"}};
         for(var pair:columns) result.put(pair[0],r.get(pair[1]));
+        for(String key:List.of("campusName","universityId","universityName","categoryName","subjectCode","subjectName")) {
+            String column=key.replaceAll("([a-z])([A-Z])","$1_$2").toLowerCase(Locale.ROOT);
+            result.put(key,r.get(column));
+        }
+        var owner=new LinkedHashMap<String,Object>();
+        owner.put("userId",r.get("user_id"));owner.put("fullName",r.get("owner_name"));
+        owner.put("trustScore",r.get("owner_score"));owner.put("avatar",r.get("owner_avatar"));
+        result.put("owner",owner);
         if(admin || (user!=null && number(r,"user_id")==user)) result.put("rejectionReason",r.get("rejection_reason"));
         result.put("images",itemImages); return result;
     }
@@ -115,7 +138,7 @@ public class ItemService {
         if(condition!=null && (condition<0||condition>100)) throw ApiException.bad("Độ mới từ 0 đến 100.");
         String order=switch(sort) { case "newest" -> "i.created_at DESC,i.item_id DESC"; case "priceAsc" -> "i.price IS NULL,i.price ASC,i.item_id DESC"; case "priceDesc" -> "i.price IS NULL,i.price DESC,i.item_id DESC"; default -> throw ApiException.bad("sort: newest, priceAsc, priceDesc."); };
         var args=new ArrayList<Object>();
-        StringBuilder where=new StringBuilder(" FROM ITEMS i JOIN CAMPUSES c ON c.campus_id=i.campus_id WHERE 1=1");
+        StringBuilder where=new StringBuilder(DISPLAY_FROM+" WHERE 1=1");
         if(owner==null) where.append(" AND i.status='AVAILABLE'");
         else {
             where.append(" AND i.user_id=?"); args.add(owner);
@@ -132,7 +155,7 @@ public class ItemService {
         if(condition!=null) {where.append(" AND i.item_condition>=?");args.add(condition);}
         long count=db.queryForObject("SELECT COUNT(*)"+where,Long.class,args.toArray());
         args.add(size);args.add((long)page*size);
-        var rows=db.queryForList("SELECT i.*"+where+" ORDER BY "+order+" LIMIT ? OFFSET ?",args.toArray());
+        var rows=db.queryForList("SELECT "+DISPLAY_COLUMNS+where+" ORDER BY "+order+" LIMIT ? OFFSET ?",args.toArray());
         var content=pageContent(rows,owner,false);
         return Map.of("content",content,"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
     }
@@ -195,7 +218,7 @@ public class ItemService {
     public Object moderationQueue(long admin,int page,int size) {
         if(page<0||page>100000||size<1||size>50) throw ApiException.bad("Phân trang không hợp lệ.");
         long count=db.queryForObject("SELECT COUNT(*) FROM ITEMS WHERE status='PENDING'",Long.class);
-        var rows=db.queryForList("SELECT * FROM ITEMS WHERE status='PENDING' ORDER BY created_at,item_id LIMIT ? OFFSET ?",size,(long)page*size);
+        var rows=db.queryForList("SELECT "+DISPLAY_COLUMNS+DISPLAY_FROM+" WHERE i.status='PENDING' ORDER BY i.created_at,i.item_id LIMIT ? OFFSET ?",size,(long)page*size);
         return Map.of("content",pageContent(rows,admin,true),"page",page,"size",size,"totalElements",count,"totalPages",(count+size-1)/size);
     }
 }

@@ -49,6 +49,10 @@ public class SecurityConfig {
             .addFilterBefore(new AuthRateLimitFilter(), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
             .exceptionHandling(e -> e.authenticationEntryPoint((r,s,x) -> error(s,401)).accessDeniedHandler((r,s,x) -> error(s,403)))
             .authorizeHttpRequests(a -> a
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.FORWARD,jakarta.servlet.DispatcherType.ERROR).permitAll()
+                .requestMatchers(HttpMethod.GET,"/","/index.html","/assets/**","/favicon.svg","/vite.svg","/placeholder.svg",
+                    "/login","/register","/verify-otp","/forgot-password","/reset-password",
+                    "/auth/**","/posts","/posts/**","/profile","/profile/**","/my-offers","/chat","/admin","/admin/**").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/verify-email","/api/v1/auth/resend-verification","/api/v1/auth/forgot-password","/api/v1/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/health").permitAll()
                 .requestMatchers(HttpMethod.GET,"/ws/chat").permitAll()

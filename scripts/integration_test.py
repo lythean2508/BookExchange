@@ -25,6 +25,7 @@ database_client.add_argument('--mysql')
 database_client.add_argument('--psql')
 parser.add_argument('--pg-port', default='15432')
 parser.add_argument('--java', default='java')
+parser.add_argument('--ui-hold', action='store_true', help='Keep the isolated server for manual UI checks until target/ui-qa.stop exists (max 30 minutes).')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 schema = 'bookexchange_test_' + secrets.token_hex(6)
@@ -136,6 +137,8 @@ with log_path.open('w', encoding='utf-8') as log:
         else:
             raise RuntimeError('Application startup timed out')
         passed('Application starts against real ' + ('PostgreSQL' if args.psql else 'MySQL'))
+        from web_integration_checks import check_shell
+        check_shell(passed)
         request('GET','/me', expected=401)
         passed('Anonymous profile access rejected')
         registration = dict(email='an@student.test',password='Password123!',fullName='Ly The An',
@@ -186,6 +189,13 @@ with log_path.open('w', encoding='utf-8') as log:
         request('PUT',f'/admin/items/{item_id}/moderation',dict(approve=True),admin)
         result=request('GET','/items?q=calculus&universityId=1&categoryId=1&subjectId=1&tradeType=SALE&minPrice=10000&maxPrice=60000&minCondition=80&sort=priceAsc')
         assert result['totalElements']==1 and result['content'][0]['itemId']==item_id
+        display=result['content'][0]
+        assert display['categoryName']=='Books' and display['subjectCode']=='IT001'
+        assert display['campusName']=='Main' and display['universityName']=='Test University'
+        assert display['owner']['fullName']=='An Updated'
+        assert set(display['owner'])=={'userId','fullName','avatar','trustScore'}
+        assert 'email' not in display and 'studentCode' not in display
+        passed('Listing display metadata is real and never discloses private owner email/student code')
         assert request('GET','/items?minPrice=60001')['totalElements']==0
         assert request('GET','/items?page=1&size=1')['content']==[]
         request('GET','/items?size=100',expected=400)
@@ -297,6 +307,27 @@ with log_path.open('w', encoding='utf-8') as log:
         passed('HTTP authentication rate limit enforced')
         (root/'target/integration-results.json').write_text(json.dumps(dict(database=schema,checks=results),indent=2),encoding='utf-8')
         print(f'{len(results)} integration checks passed. Isolated test database retained: {schema}',flush=True)
+        if args.ui_hold:
+            # Only disposable fixtures. Never use production DB or send mail outside the local SMTP sink.
+            sql("UPDATE USERS SET status='ACTIVE',banned_reason=NULL WHERE email='an@student.test'",True)
+            # Restart only this disposable server to clear the intentional auth rate-limit test.
+            process.terminate()
+            process.wait(timeout=15)
+            process=subprocess.Popen([args.java,'-jar',str(root/'target/bookexchange-0.0.1-SNAPSHOT.jar')],
+                cwd=root,env=environment,stdout=log,stderr=subprocess.STDOUT)
+            for _ in range(90):
+                try:
+                    request('GET','/health')
+                    break
+                except (OSError,AssertionError): time.sleep(0.5)
+            else: raise RuntimeError('UI QA restart failed')
+            stop_file=root/'target/ui-qa.stop'
+            stop_file.unlink(missing_ok=True)
+            print('UI QA ready: http://127.0.0.1:18083/ ; an@student.test / ResetPassword123! ; admin@student.test / Password123!',flush=True)
+            for _ in range(1800):
+                if stop_file.exists(): break
+                if process.poll() is not None: raise RuntimeError('UI server stopped unexpectedly')
+                time.sleep(1)
     finally:
         process.terminate()
         try:

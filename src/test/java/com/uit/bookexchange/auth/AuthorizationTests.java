@@ -20,7 +20,7 @@ import com.uit.bookexchange.user.UserStore.User;
 
 class AuthorizationTests {
     AnnotationConfigWebApplicationContext context; MockMvc mvc; UserStore users; TokenService tokens;
-    @Configuration @EnableWebSecurity @EnableWebMvc @Import(SecurityConfig.class)
+    @Configuration @EnableWebSecurity @EnableWebMvc @Import({SecurityConfig.class,com.uit.bookexchange.web.FrontendController.class})
     static class TestConfig {
         @Bean UserStore users() { return mock(UserStore.class); }
         @Bean Probe probe() { return new Probe(); }
@@ -66,5 +66,14 @@ class AuthorizationTests {
             .header("Access-Control-Request-Method","POST"))
             .andExpect(status().isForbidden())
             .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+    @Test void frontendDeepLinksServeTheShellWithoutGrantingApiPrivileges() throws Exception {
+        for(String path:List.of("/","/auth/login","/posts/42","/profile/me","/admin/reports"))
+            mvc.perform(get(path)).andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
+        mvc.perform(get("/api/v1/admin/probe")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/unknown")).andExpect(status().isUnauthorized());
+    }
+    @Test void missingStaticAssetDoesNotFallBackToHtml() throws Exception {
+        mvc.perform(get("/assets/missing.js")).andExpect(status().isNotFound());
     }
 }

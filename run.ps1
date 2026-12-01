@@ -1,3 +1,4 @@
+﻿param([switch]$SkipFrontend)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -38,9 +39,19 @@ try {
             throw "Port $port is already in use. Stop the old backend with Ctrl+C in its terminal, then run .\run.ps1 again."
         }
     } finally { $probe.Dispose() }
-    Write-Host 'Starting local backend: checking MySQL and SMTP, then seeding missing school/campus/roles.'
+    if (-not $SkipFrontend) {
+        if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'Node.js 22.12+ or 24 is required to build the frontend. Use -SkipFrontend for API only.' }
+        if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'frontend/node_modules'))) {
+            & npm.cmd --prefix frontend ci --ignore-scripts
+            if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed.' }
+        }
+        & npm.cmd --prefix frontend run build
+        if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+    }
+    Write-Host 'Starting backend: checking database and SMTP, then seeding missing school/campus/roles.'
+    Write-Host "UniPass: http://localhost:$port/"
     Write-Host "Swagger: http://localhost:$port/docs/index.html (profile: local)"
     Write-Host 'If SMTP authentication fails, check Gmail address and App Password in .env.'
-    & .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local'
+    & .\mvnw.cmd -Pweb spring-boot:run '-Dspring-boot.run.profiles=local'
     if ($LASTEXITCODE -ne 0) { throw "Spring Boot exited with code $LASTEXITCODE." }
 } finally { Pop-Location }

@@ -39,3 +39,8 @@ build/
 # Python integration-test caches
 __pycache__/
 *.pyc
+
+# Generated frontend artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo

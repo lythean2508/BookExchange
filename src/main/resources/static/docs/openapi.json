@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "BookExchange — API Sprint 4 đến 8",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "description": "Tài liệu backend của Lý Thế An — Đồ án 1 UIT. Spring Boot và Supabase PostgreSQL trên Render. Luồng xác thực: đăng ký → nhận OTP → xác minh → đăng nhập → Authorize bằng accessToken. ID minh họa phải thay bằng ID thực.\nSprint 5: đăng/sửa/ẩn bài, tối đa 6 ảnh/bài, tìm kiếm FULLTEXT và ADMIN duyệt bài.\nSprint 6: đề xuất Tặng/Đổi/Bán, chấp nhận/từ chối/hủy, giữ món khi chấp nhận; hội thoại riêng hai người, lịch sử tin nhắn, đã đọc và WebSocket /ws/chat. Socket xác thực bằng frame AUTH đầu tiên, không đặt JWT vào URL; chỉ đẩy sự kiện, gửi tin bằng REST. Swagger chỉ thử REST.\nSprint 7: xác nhận hoàn tất hai phía, đánh giá và tính điểm uy tín, báo cáo vi phạm và dashboard quản trị.\nSprint 8: chuẩn hóa văn bản Unicode NFC, từ chối ký tự điều khiển và Unicode lỗi, kiểm thử phân quyền/chat và tối ưu truy vấn danh sách. Nội dung được trả dưới dạng plain text trong JSON; frontend hiển thị bằng text và escape mặc định. Các endpoint và trường response hiện có tiếp tục được sử dụng.\nChỉ mô tả API đã triển khai. Lỗi hạ tầng có thể trả 5xx; dữ liệu gửi thử thay đổi database thật.\nBáo cáo vi phạm hỗ trợ multipart/form-data với tối đa 6 file JPEG/PNG bằng chứng, 5 MB/file. Ảnh lưu riêng tư trong database; đọc ảnh cần JWT của người gửi hoặc ADMIN.",
     "contact": {
       "name": "Lý Thế An"
@@ -3888,6 +3888,50 @@
             "items": {
               "$ref": "#/components/schemas/ItemImage"
             }
+          },
+          "campusName": {
+            "type": "string",
+            "nullable": true
+          },
+          "universityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "categoryName": {
+            "type": "string",
+            "nullable": true
+          },
+          "subjectCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "subjectName": {
+            "type": "string",
+            "nullable": true
+          },
+          "universityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "owner": {
+            "type": "object",
+            "description": "Thông tin công khai, không chứa email hoặc MSSV.",
+            "properties": {
+              "userId": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "avatar": {
+                "type": "string",
+                "nullable": true
+              },
+              "trustScore": {
+                "type": "number"
+              }
+            }
           }
         },
         "required": [
@@ -4057,6 +4101,11 @@
           "price": {
             "type": "number",
             "nullable": true
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "description": "Đường dẫn ảnh bìa qua backend; bài riêng tư cần Bearer token.",
+            "nullable": true
           }
         }
       },
@@ -4170,6 +4219,12 @@
               }
             },
             "nullable": true
+          },
+          "sender": {
+            "$ref": "#/components/schemas/ExchangePartner"
+          },
+          "receiver": {
+            "$ref": "#/components/schemas/ExchangePartner"
           }
         }
       },
@@ -4861,6 +4916,25 @@
           "sizeBytes": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ExchangePartner": {
+        "type": "object",
+        "description": "Thông tin hiển thị công khai của đối tác trong đề xuất riêng tư.",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "schoolShort": {
+            "type": "string"
+          },
+          "trustScore": {
+            "type": "number"
           }
         }
       }

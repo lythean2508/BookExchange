@@ -1,8 +1,16 @@
-# Build Java 21 application on Render; no local Docker installation needed.
+# Build frontend and backend together; no local Docker installation needed.
+FROM node:24-bookworm-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY frontend/ ./
+RUN npm run build
+
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml ./
 COPY src ./src
+COPY --from=frontend /frontend/dist/ ./src/main/resources/static/
 RUN mvn -B -ntp package
 
 FROM eclipse-temurin:21-jre-jammy

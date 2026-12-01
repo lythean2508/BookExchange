@@ -1,6 +1,12 @@
 # BookExchange — Đồ án 1 UIT
 
-BookExchange là nền tảng C2C để sinh viên tặng, đổi hoặc bán lại giáo trình và đồ dùng học tập. Kho mã này chứa backend Java 21 và Spring Boot, hỗ trợ PostgreSQL và MySQL. Frontend React/Vite gọi REST API và dùng WebSocket cho tin nhắn.
+BookExchange là nền tảng C2C để sinh viên tặng, đổi hoặc bán lại giáo trình và đồ dùng học tập. Kho mã chứa backend Java 21/Spring Boot và giao diện React/Vite của Bình tại [`frontend/`](frontend/). Backend hỗ trợ PostgreSQL và MySQL; trình duyệt gọi REST API và dùng WebSocket cho tin nhắn.
+
+## Bản tích hợp UniPass — 30/11/2026
+
+Chạy `.\run.ps1` từ thư mục gốc để build giao diện và khởi động backend. Mở **http://localhost:8080/** cho giao diện; Swagger vẫn ở `/docs/index.html`. Cần Java 21 và Node 24. Dockerfile build frontend rồi đóng gói vào Spring Boot để deploy chung một dịch vụ Render; máy local không cần Docker.
+
+Nguồn giao diện: [repository UniPass của Bình](https://github.com/nguyenhuybinh370/UniPass), commit `be4f3dd`. Xem [kiểm tra chi tiết và giới hạn tích hợp](INTEGRATION-REVIEW.md), [hướng dẫn phát triển frontend](frontend/README.md). Production mặc định gọi API cùng origin và tắt dữ liệu mock. Không đưa mật khẩu database hay khóa gửi mail vào frontend.
 
 | Thành viên | MSSV | Phụ trách |
 | --- | --- | --- |
@@ -22,7 +28,7 @@ Các mốc dưới đây theo đề cương năm 2026. Bảng ghi kết quả c�
 | **7 · Hoàn tất giao dịch và quản trị** | 07/11–21/11 | Hai bên xác nhận hoàn tất rồi mới đánh giá đối tác. Điểm uy tín là trung bình số sao đã nhận. Hỗ trợ báo cáo bài hoặc người dùng, xử lý báo cáo và thống kê Admin. [Hướng dẫn Sprint 7](SPRINT7.md) |
 | **8 · Kiểm thử và tối ưu backend** | 21/11–05/12 | Kiểm thử giao dịch, phân quyền API và chat. Chuẩn hóa văn bản tiếng Việt, kiểm tra đầu vào và loại bỏ truy vấn lặp ở danh sách bài đăng, đề xuất, hội thoại và tin nhắn. [Kết quả và cách kiểm tra Sprint 8](SPRINT8.md) |
 
-## Dùng backend online
+## Dùng ứng dụng online
 
 Backend chạy trên Render và gửi OTP qua Brevo HTTPS. Xem [cấu hình PostgreSQL trên Supabase](DEPLOYMENT.md#cơ-sở-dữ-liệu-trên-supabase), [Swagger online](https://bookexchange-api.onrender.com/docs/index.html), [OpenAPI JSON](https://bookexchange-api.onrender.com/docs/openapi.json) và [Health API](https://bookexchange-api.onrender.com/api/v1/health).
 
@@ -38,7 +44,7 @@ Mỗi môi trường có dữ liệu và tài khoản riêng khi dùng database 
 
 ## Chạy trên máy
 
-Yêu cầu JDK 21 trở lên và MySQL 8. Dự án đã có Maven Wrapper. Các lệnh dưới đây chạy trong PowerShell tại thư mục `bookexchange`.
+Yêu cầu JDK 21, Node 24 và MySQL 8 hoặc PostgreSQL đã có schema tương ứng. Dự án đã có Maven Wrapper. Các lệnh dưới đây chạy trong PowerShell tại thư mục `bookexchange`.
 
 1. Nếu MySQL local chưa có bảng ứng dụng, mở [database/schema.sql](database/schema.sql) trong MySQL Workbench và chạy một lần để tạo `student_exchange`. Với database đã khởi tạo, dùng schema hiện có.
 2. Nếu chưa có `.env`, chạy `Copy-Item .env.example .env`. Điền URL, tên người dùng, mật khẩu MySQL, hai khóa ngẫu nhiên riêng cho `JWT_SECRET` và `OTP_SECRET` (ít nhất 32 byte mỗi khóa), cùng `SMTP_USERNAME` và `SMTP_PASSWORD`. Theo mẫu Gmail, `SMTP_PASSWORD` là App Password. Giữ `.env` ngoài Git.

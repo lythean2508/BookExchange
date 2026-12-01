@@ -18,10 +18,16 @@ public class ExchangeService {
         SELECT r.*,t.user_id AS target_owner_id,t.title AS target_title,t.trade_type AS target_trade_type,
             t.status AS target_status,t.price AS target_price,
             o.user_id AS offered_owner_id,o.title AS offered_title,o.trade_type AS offered_trade_type,
-            o.status AS offered_status,o.price AS offered_price
+            o.status AS offered_status,o.price AS offered_price,
+            su.full_name AS sender_name,su.trust_score AS sender_score,sv.university_name AS sender_school,
+            ru.full_name AS receiver_name,ru.trust_score AS receiver_score,rv.university_name AS receiver_school,
+            (SELECT im.image_id FROM ITEM_IMAGES im WHERE im.item_id=t.item_id AND im.is_thumbnail=TRUE LIMIT 1) AS target_image_id,
+            (SELECT im.image_id FROM ITEM_IMAGES im WHERE im.item_id=o.item_id AND im.is_thumbnail=TRUE LIMIT 1) AS offered_image_id
         FROM EXCHANGE_REQUESTS r
         JOIN ITEMS t ON t.item_id=r.target_item_id
         LEFT JOIN ITEMS o ON o.item_id=r.offered_item_id
+        JOIN USERS su ON su.user_id=r.sender_id JOIN UNIVERSITIES sv ON sv.university_id=su.university_id
+        JOIN USERS ru ON ru.user_id=r.receiver_id JOIN UNIVERSITIES rv ON rv.university_id=ru.university_id
         """;
     private final JdbcTemplate db; private final TradeGuard guard;
     private final WriteTransactions tx; private final RealtimeHub events;
@@ -147,6 +153,12 @@ public class ExchangeService {
         for(var pair:columns)result.put(pair[0],time(r.get(pair[1])));
         result.put("targetItem",itemSummary(r,"target"));
         result.put("offeredItem",r.get("offered_item_id")==null?null:itemSummary(r,"offered"));
+        for(String side:List.of("sender","receiver")) {
+            var person=new LinkedHashMap<String,Object>();
+            person.put("userId",r.get(side+"_id"));person.put("fullName",r.get(side+"_name"));
+            person.put("trustScore",r.get(side+"_score"));person.put("schoolShort",r.get(side+"_school"));
+            result.put(side,person);
+        }
         return result;
     }
     private Map<String,Object> itemSummary(Map<String,Object> r,String prefix) {
@@ -157,6 +169,8 @@ public class ExchangeService {
         result.put("tradeType", r.get(prefix+"_trade_type"));
         result.put("status", r.get(prefix+"_status"));
         result.put("price", r.get(prefix+"_price"));
+        Object image=r.get(prefix+"_image_id");
+        result.put("thumbnailUrl",image==null?null:"/api/v1/items/"+r.get(prefix+"_item_id")+"/images/"+image+"/content");
         return result;
     }
     @Transactional(readOnly=true)

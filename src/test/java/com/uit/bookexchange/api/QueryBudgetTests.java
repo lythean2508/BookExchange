@@ -24,6 +24,8 @@ class QueryBudgetTests {
         var request=(Map<?,?>)((List<?>)response.get("content")).getFirst();
         assertEquals(2L,((Map<?,?>)request.get("targetItem")).get("itemId"));
         assertNull(request.get("offeredItem"));
+        assertEquals(Set.of("userId","fullName","trustScore","schoolShort"),((Map<?,?>)request.get("sender")).keySet());
+        assertEquals(Set.of("userId","fullName","trustScore","schoolShort"),((Map<?,?>)request.get("receiver")).keySet());
         assertEquals(2,mockingDetails(db).getInvocations().size());
     }
     @Test void fiftyItemsUseThreeQueriesAndKeepOwnerFieldsPrivate() {
