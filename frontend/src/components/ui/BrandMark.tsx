@@ -8,7 +8,7 @@ export function BrandMark({
     <span className={`brand-mark ${inverse ? 'brand-mark-inverse' : ''}`}>
       <img
         className="brand-mark-symbol"
-        src="/unipass-mark.svg"
+        src="/assets/unipass-mark.svg"
         width={44}
         height={44}
         alt=""
