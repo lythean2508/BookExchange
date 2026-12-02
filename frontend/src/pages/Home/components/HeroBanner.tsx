@@ -1,6 +1,8 @@
 import { ArrowUpRight, Leaf, Search, Plus } from 'lucide-react';
 import type { HeroBannerProps } from '@/types';
 
+import { BearExchange } from './BearExchange';
+
 export function HeroBanner({
   onSearchCourseCode,
   onExploreFreeCorner,
@@ -45,20 +47,7 @@ export function HeroBanner({
           Ghé góc tặng 0đ <ArrowUpRight size={16} />
         </button>
       </div>
-      <div
-        className="hidden lg:flex items-center justify-center p-5 relative"
-        aria-hidden="true"
-      >
-        <img src="/campus-books.svg" alt="" className="w-full max-w-[470px]" />
-        <div className="absolute bottom-10 right-8 border border-[#DBD1C2] bg-[#FFFCF5] rounded-xl px-4 py-3 rotate-[-4deg] shadow-warm-sm">
-          <p className="text-[10px] uppercase tracking-widest text-text-muted">
-            MỘT VÒNG ĐỜI MỚI
-          </p>
-          <p className="font-heading font-semibold text-sm text-[#34624B] mt-1">
-            Giữ giá trị, bớt lãng phí.
-          </p>
-        </div>
-      </div>
+      <BearExchange />
     </section>
   );
 }

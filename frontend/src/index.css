@@ -202,12 +202,11 @@
   .ui-empty { padding: 40px 24px; text-align: center; border: 1px dashed var(--border-subtle); border-radius: 16px; background: #FFFCF8; color: var(--text-muted); font-size: 14px; }
   .ui-error { border-color: #E8BBB5; background: #FFF7F5; color: #992F23; }
   .brand-mark { display: inline-flex; align-items: center; gap: 10px; color: var(--text-primary); }
-  .brand-mark-symbol { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: #FBEADF; color: #9C3B00; border: 1px solid #F6D2BD; }
+  .brand-mark-symbol { width: 44px; height: 44px; flex-shrink: 0; }
   .brand-mark-name { display: block; font-family: 'Be Vietnam Pro', sans-serif; font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: -.06em; }
   .brand-mark-caption { display: block; font-size: 9px; letter-spacing: .06em; margin-top: 4px; color: var(--text-muted); }
   .brand-mark-inverse { color: #fff; }
   .brand-mark-inverse .brand-mark-caption { color: #D7E3D8; }
-  .brand-mark-inverse .brand-mark-symbol { background: #fff2; border-color: #fff3; color: #fff; }
   .skip-link { position: fixed; top: -80px; left: 24px; z-index: 100; background: #2D241E; color: #fff; padding: 12px 20px; border-radius: 12px; }
   .skip-link:focus { top: 12px; }
   .account-sidebar { position: sticky; top: 162px; align-self: start; width: 248px; flex-shrink: 0; }
