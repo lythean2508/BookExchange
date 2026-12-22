@@ -88,10 +88,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       role: loggedInUser.role || 'STUDENT',
     });
     setIsLoginModalOpen(false);
-    showToast({
-      type: 'success',
-      message: `Chào mừng ${loggedInUser.name} (${loggedInUser.school}) đã đăng nhập!`,
-    });
     if (loggedInUser.role === 'ADMIN') {
       navigate(ROUTES.ADMIN.DASHBOARD);
     }

@@ -7,7 +7,7 @@ export function profileToAuthUser(profile: UserProfileDTO): AuthUser {
     email: profile.email,
     name: profile.fullName,
     studentId: profile.studentCode,
-    school: '',
+    school: profile.universityName ?? '',
     avatarUrl: profile.avatar || undefined,
     avatarInitial: profile.fullName.charAt(0).toUpperCase(),
     reputationRating: profile.trustScore ?? 0,

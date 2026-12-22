@@ -20,7 +20,9 @@ export function useLoginSession() {
       const user = profileToAuthUser(profile);
       cache.clear();
       login(user, session.accessToken);
-      showToast({ type: 'success', message: `Chào mừng ${user.name}!` });
+      const school = user.school.trim();
+      const schoolLabel = school ? ` (${school})` : '';
+      showToast({ type: 'success', message: `Chào mừng ${user.name}${schoolLabel} đã đăng nhập!` });
       return { ...session, user };
     } catch (error) {
       tokenStorage.clearTokens();

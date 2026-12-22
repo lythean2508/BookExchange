@@ -108,6 +108,7 @@ export interface UserProfileDTO {
   fullName: string;
   studentCode: string;
   universityId: number;
+  universityName?: string | null;
   campusId?: number | null;
   phone?: string | null;
   avatar?: string | null;

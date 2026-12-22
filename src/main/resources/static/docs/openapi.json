@@ -8591,6 +8591,11 @@
             "format": "int64",
             "example": 1
           },
+          "universityName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Đại học Công nghệ Thông tin"
+          },
           "campusId": {
             "type": "integer",
             "format": "int64",
