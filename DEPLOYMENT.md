@@ -25,6 +25,8 @@ DB_PASSWORD=<mật khẩu database của project Supabase>
 
 Trong **Render → bookexchange-api → Settings**, chọn nhánh `main`, đặt **Dockerfile Path** thành `./Dockerfile` và **Auto-Deploy** thành **On Commit**. Dockerfile trong repo đóng gói ứng dụng và chứng chỉ CA. Profile `render` dùng Conscrypt với TLS 1.3 cho kết nối PostgreSQL và yêu cầu `sslmode=verify-full` cùng đường dẫn `sslrootcert` trong `DB_URL`.
 
+Khi khởi động, Hikari thử lại kết nối PostgreSQL trong cửa sổ 90 giây nếu Supavisor tạm ngắt kết nối. Driver giới hạn mỗi lần kết nối ở 20 giây. Nếu hết thời gian thử mà vẫn lỗi, xem log khởi động trên Render để kiểm tra Supabase và cấu hình kết nối. Log `BUILD SUCCESS` chỉ xác nhận bước build đã hoàn thành.
+
 Giữ các biến JWT, OTP, CORS và Brevo. Sau khi triển khai, kiểm tra [Health API](https://bookexchange-api.onrender.com/api/v1/health), danh mục trường và URL kết nối PostgreSQL trong log khởi động. Khi cần cập nhật CA, lấy chứng chỉ mới từ **Supabase → Database → Settings**.
 
 ## Đăng ký và đăng nhập
