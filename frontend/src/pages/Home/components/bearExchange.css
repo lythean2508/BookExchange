@@ -1,6 +1,11 @@
 .bear-exchange {
-  --exchange-duration: 4.6s;
+  --exchange-duration: 10s;
   --exchange-easing: cubic-bezier(.37, 0, .23, 1);
+  --exchange-play-state: running;
+}
+
+.bear-exchange[data-paused="true"] {
+  --exchange-play-state: paused;
 }
 
 .bear-exchange-notebook,
@@ -14,53 +19,82 @@
 }
 
 .bear-exchange-pen {
-  transform: translateX(-50px) rotate(-6deg);
+  transform: translateX(-30px) rotate(-6deg);
+}
+
+.bear-exchange-arm {
+  transform-box: view-box;
+}
+
+.bear-exchange-notebook-paw {
+  transform-origin: 149px 191px;
+}
+
+.bear-exchange-pen-paw {
+  transform-origin: 119px 211px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .bear-exchange :is(
+    .bear-exchange-notebook,
+    .bear-exchange-pen,
+    .bear-exchange-arm,
+    .bear-exchange-glint
+  ) {
+    animation-duration: var(--exchange-duration);
+    animation-timing-function: var(--exchange-easing);
+    animation-iteration-count: infinite;
+    animation-play-state: var(--exchange-play-state);
+  }
+
   .bear-exchange-notebook {
-    animation: exchange-notebook var(--exchange-duration) var(--exchange-easing) both;
+    animation-name: exchange-notebook;
   }
 
   .bear-exchange-pen {
-    animation: exchange-pen var(--exchange-duration) var(--exchange-easing) both;
+    animation-name: exchange-pen;
   }
 
-  .bear-exchange-reach-left {
-    animation: exchange-left-paw var(--exchange-duration) var(--exchange-easing) both;
+  .bear-exchange-notebook-paw {
+    animation-name: exchange-notebook-paws;
   }
 
-  .bear-exchange-reach-right {
-    animation: exchange-right-paw var(--exchange-duration) var(--exchange-easing) both;
+  .bear-exchange-pen-paw {
+    animation-name: exchange-pen-paws;
   }
 
   .bear-exchange-glint {
-    animation: exchange-glint var(--exchange-duration) ease-in-out both;
+    animation-name: exchange-glint;
   }
 }
 
 @keyframes exchange-notebook {
-  0%, 16% { transform: translateX(-53px) rotate(-11deg); }
-  35% { transform: translate(0, -21px) rotate(0deg); }
-  57%, 100% { transform: translateX(53px) rotate(9deg); }
+  0%, 7%, 100% { transform: translateX(-53px) rotate(-11deg); opacity: 1; }
+  16% { transform: translateY(-10px); }
+  27%, 90% { transform: translateX(53px) rotate(9deg); opacity: 1; }
+  94% { transform: translateX(53px) rotate(9deg); opacity: 0; }
+  96% { transform: translateX(-53px) rotate(-11deg); opacity: 0; }
 }
 
 @keyframes exchange-pen {
-  0%, 36% { transform: translateX(52px) rotate(10deg); }
-  58% { transform: translate(0, -13px) rotate(2deg); }
-  80%, 100% { transform: translateX(-50px) rotate(-6deg); }
+  0%, 17%, 100% { transform: translateX(31px) rotate(10deg); opacity: 1; }
+  27% { transform: translateY(-8px) rotate(2deg); }
+  38%, 90% { transform: translateX(-30px) rotate(-6deg); opacity: 1; }
+  94% { transform: translateX(-30px) rotate(-6deg); opacity: 0; }
+  96% { transform: translateX(31px) rotate(10deg); opacity: 0; }
 }
 
-@keyframes exchange-left-paw {
-  20%, 40% { transform: translate(7px, -3px); }
+@keyframes exchange-notebook-paws {
+  0%, 7%, 27%, 100% { transform: none; }
+  16% { transform: rotate(-4deg) scaleX(1.24); }
 }
 
-@keyframes exchange-right-paw {
-  35%, 56% { transform: translate(-7px, -3px); }
+@keyframes exchange-pen-paws {
+  0%, 17%, 38%, 100% { transform: none; }
+  27% { transform: rotate(-6deg) scaleX(1.2); }
 }
 
 @keyframes exchange-glint {
-  0%, 47% { opacity: .52; }
-  61%, 81% { opacity: 1; }
-  100% { opacity: .75; }
+  0%, 17%, 49%, 100% { opacity: .6; }
+  27%, 38% { opacity: 1; }
 }

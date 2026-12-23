@@ -1,17 +1,21 @@
 import { useId, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 
 import './bearExchange.css';
 
 export function BearExchange() {
   const [playback, setPlayback] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
   const backdropId = useId();
+  const notebookPawId = useId();
+  const penPawId = useId();
 
   return (
     <figure className="mx-auto w-full max-w-[500px] min-w-0 px-4 pb-4 sm:px-6 lg:py-6">
       <svg
         key={playback}
         className="bear-exchange block h-auto w-full"
+        data-paused={isPaused}
         viewBox="0 0 480 320"
         width="480"
         height="320"
@@ -23,6 +27,14 @@ export function BearExchange() {
             <stop offset="0" stopColor="#FFF8E7" />
             <stop offset="1" stopColor="#E8D8BE" />
           </linearGradient>
+          <g id={notebookPawId}>
+            <path d="M147 189c10-9 23-11 34-6l15 7c5-2 10-1 14 2 5 4 6 10 1 14s-11 5-17 3l-21-5c-11-3-19-7-24-11" />
+            <path d="M206 195q-3 0-5 3m7 3q-3 0-5 3" fill="none" strokeWidth="1.3" opacity=".55" />
+          </g>
+          <g id={penPawId}>
+            <path d="M117 203c10-6 23-4 34 4l24 14c6-4 12-4 17-1 7 1 13 5 14 11 2 8-5 14-14 15-13 1-27-3-39-6-17-4-27-12-33-21" />
+            <path d="M198 226q-4 0-7 4m10 2q-4 0-7 4" fill="none" strokeWidth="1.3" opacity=".55" />
+          </g>
         </defs>
 
         {/* Tấm nền và các điểm nhấn quanh quầy trao đổi */}
@@ -94,14 +106,6 @@ export function BearExchange() {
         <path d="M88 275h88m123 0h93" stroke="#EAD0AD" strokeWidth="2" strokeLinecap="round" />
         <rect x="54" y="242" width="372" height="16" rx="8" fill="#F5DDBB" stroke="#B1906F" strokeWidth="2" />
 
-        {/* Hai tay đưa vở và hai tay đưa bút */}
-        <g strokeWidth="2.4" strokeLinecap="round">
-          <path className="bear-exchange-reach-left" d="M154 185q16-12 32-2l18 7a10 10 0 0 1-4 19l-21-3q-17-2-26-9" fill="#DD945C" stroke="#744529" />
-          <path className="bear-exchange-reach-right" d="M324 186q-14-12-29-4l-18 8a10 10 0 0 0 4 19l20-3q17-2 25-9" fill="#FFFAF0" stroke="#706459" />
-          <path d="M139 217q17-4 33 3l24 9a10 10 0 0 1-5 18l-27-1q-15-1-25-10" fill="#D98D54" stroke="#744529" />
-          <path d="M343 217q-16-4-32 3l-24 9a10 10 0 0 0 5 18l27-1q15-1 25-10" fill="#F8F2E7" stroke="#706459" />
-        </g>
-
         <g className="bear-exchange-notebook">
           <rect x="219" y="157" width="44" height="49" rx="6" fill="#6B3B2C" opacity=".15" transform="translate(2 3)" />
           <rect x="219" y="157" width="44" height="49" rx="6" fill="#F9E4BD" stroke="#854733" strokeWidth="2" />
@@ -115,12 +119,36 @@ export function BearExchange() {
           <path d="m216 231 10-5v10Z" fill="#EDE1BE" stroke="#34594C" strokeWidth="1.5" strokeLinejoin="round" />
           <path d="M252 226v10m-20-7h12" stroke="#E2ECE0" strokeWidth="1.5" strokeLinecap="round" />
         </g>
+
+        {/* Bàn chân trước che mép vở và thân bút để tạo tư thế cầm. */}
+        <g strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <g stroke="#744529">
+            <use className="bear-exchange-arm bear-exchange-notebook-paw" href={`#${notebookPawId}`} fill="#DD945C" />
+            <use className="bear-exchange-arm bear-exchange-pen-paw" href={`#${penPawId}`} fill="#D98D54" />
+          </g>
+          <g stroke="#706459" transform="translate(480 0) scale(-1 1)">
+            <use className="bear-exchange-arm bear-exchange-notebook-paw" href={`#${notebookPawId}`} fill="#FFFAF0" />
+            <use className="bear-exchange-arm bear-exchange-pen-paw" href={`#${penPawId}`} fill="#F8F2E7" />
+          </g>
+        </g>
       </svg>
-      <div className="flex justify-center lg:justify-end motion-reduce:hidden">
+      <div className="flex flex-wrap justify-center gap-1 lg:justify-end motion-reduce:hidden">
         <button
           type="button"
           className="ui-text-link gap-1.5 rounded-full px-3 py-2 text-xs text-[#34624B] hover:bg-[#FFF8E7]"
-          onClick={() => setPlayback((previous) => previous + 1)}
+          onClick={() => setIsPaused((paused) => !paused)}
+          aria-label={isPaused ? 'Tiếp tục cảnh trao đổi đồ học tập' : 'Tạm dừng cảnh trao đổi đồ học tập'}
+        >
+          {isPaused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+          {isPaused ? 'Tiếp tục' : 'Tạm dừng'}
+        </button>
+        <button
+          type="button"
+          className="ui-text-link gap-1.5 rounded-full px-3 py-2 text-xs text-[#34624B] hover:bg-[#FFF8E7]"
+          onClick={() => {
+            setPlayback((previous) => previous + 1);
+            setIsPaused(false);
+          }}
           aria-label="Phát lại cảnh trao đổi đồ học tập"
         >
           <RotateCcw size={14} aria-hidden="true" />
