@@ -31,10 +31,11 @@ export const chatApi = {
    * Hộp thư của tôi (GET /api/v1/me/conversations)
    */
   getMyConversations: (
-    params?: GetConversationsParams
+    params?: GetConversationsParams,
+    signal?: AbortSignal,
   ): Promise<PaginatedResponse<ConversationDTO>> => {
     return axiosClient.get(ENDPOINTS.CONVERSATIONS.MY_CONVERSATIONS, {
-      params,
+      params, signal,
     }) as unknown as Promise<PaginatedResponse<ConversationDTO>>;
   },
 
@@ -52,10 +53,11 @@ export const chatApi = {
    */
   getMessages: (
     conversationId: string | number,
-    params?: GetMessagesParams
+    params?: GetMessagesParams,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<ChatMessageCursorPage>> => {
     return axiosClient.get(ENDPOINTS.CONVERSATIONS.MESSAGES(conversationId), {
-      params,
+      params, signal,
     });
   },
 

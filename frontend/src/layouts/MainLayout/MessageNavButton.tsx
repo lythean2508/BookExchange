@@ -5,9 +5,7 @@ import { MessageSquare } from 'lucide-react';
 import type { MessageNavButtonProps } from '@/types';
 import { useChat } from '@/context/ChatContext';
 import { useClickOutside } from '@/hooks/useClickOutside';
-import { useToast } from '@/components/feedback/Toast';
-
-import { MessageDropdown } from './MessageDropdown';
+import MessageInbox from './MessageInbox';
 import { FloatingChatWindow } from './FloatingChatWindow';
 
 export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
@@ -15,10 +13,8 @@ export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const {user}=useAuth();
-  const { showToast } = useToast();
 
   const {
-    conversations,
     messagesMap,
     activeConversation,
     unreadCount,
@@ -26,11 +22,12 @@ export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
     isChatWindowOpen,
     toggleMessageDropdown,
     closeMessageDropdown,
-    selectConversation,
     closeChatWindow,
     sendMessage,
     sendImage,
-    scheduleMeetup,
+    historyStatus,
+    retryHistory,
+    setReading,
   } = useChat();
 
   useClickOutside(
@@ -53,13 +50,6 @@ export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isDropdownOpen, closeMessageDropdown]);
-
-  const handleNewMessage = () => {
-    showToast({
-      type: 'info',
-      message: 'Chọn bạn học trong danh bạ hoặc trên bài đăng để nhắn tin!',
-    });
-  };
 
   const currentMessages = messagesMap[activeConversation.conversation_id] || [];
 
@@ -88,14 +78,7 @@ export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
       {/* 1. Dropdown Danh sách Tin nhắn */}
       {isDropdownOpen && (
         <div className="absolute top-full right-0 mt-3 z-50">
-          <MessageDropdown
-            isOpen={isDropdownOpen}
-            onClose={closeMessageDropdown}
-            conversations={conversations}
-            selectedConversationId={activeConversation?.conversation_id}
-            onSelectConversation={selectConversation}
-            onNewMessage={handleNewMessage}
-          />
+          <MessageInbox />
         </div>
       )}
 
@@ -111,7 +94,9 @@ export const MessageNavButton: React.FC<MessageNavButtonProps> = ({
             currentUserId={Number(user?.id)||0}
             onSendMessage={sendMessage}
             onSendImage={sendImage}
-            onScheduleMeetup={scheduleMeetup}
+            historyStatus={historyStatus}
+            onRetryHistory={retryHistory}
+            onReadingChange={setReading}
           />
         </div>
       )}

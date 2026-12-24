@@ -11,10 +11,11 @@ import { GetMyOffersParams, OfferReviewPayload } from '../types';
 
 export const offerApi = {
   getMyOffers: (
-    params?: GetMyOffersParams
+    params?: GetMyOffersParams,
+    signal?: AbortSignal,
   ): Promise<PaginatedResponse<ExchangeRequest>> => {
     return axiosClient.get(ENDPOINTS.EXCHANGE.MY_EXCHANGES, {
-      params,
+      params, signal,
     }) as unknown as Promise<PaginatedResponse<ExchangeRequest>>;
   },
 

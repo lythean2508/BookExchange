@@ -1,12 +1,14 @@
 import { ApiImage } from '@/components/ui/ApiImage';
 import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Search,
   SquarePen,
-  MoreHorizontal,
+  RefreshCw,
   X,
   MessageSquareOff,
 } from 'lucide-react';
+import { ROUTES } from '@/constants/routes';
 import type {
   MessageFilterTab,
   MessageDropdownProps,
@@ -14,11 +16,17 @@ import type {
 
 export const MessageDropdown: React.FC<MessageDropdownProps> = ({
   isOpen,
-  onClose: _onClose,
+  onClose,
   conversations,
   selectedConversationId,
   onSelectConversation,
-  onNewMessage,
+  fullPage = false,
+  totalConversations,
+  inboxStatus,
+  hasMoreConversations,
+  isLoadingMore,
+  onLoadMore,
+  onRefresh,
   className = '',
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -65,7 +73,7 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
       style={{
         boxShadow: '0 12px 36px rgba(45, 36, 30, 0.14)',
       }}
-      className={`w-[370px] max-w-[calc(100vw-32px)] h-[540px] max-h-[560px] bg-white border border-[#E6DACD] rounded-2xl flex flex-col overflow-hidden z-50 select-none animate-in fade-in-0 zoom-in-95 duration-150 ${className}`}
+      className={`bg-white border border-[#E6DACD] rounded-2xl flex flex-col overflow-hidden ${fullPage ? 'w-full max-w-3xl min-h-[440px]' : 'w-[370px] max-w-[calc(100vw-32px)] h-[540px] max-h-[calc(100dvh-125px)] z-50 animate-in fade-in-0 zoom-in-95 duration-150'} ${className}`}
     >
       {/* ========================================================= */}
       {/* 1. HEADER CỦA DROPDOWN                                    */}
@@ -78,27 +86,28 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
               Tin nhắn
             </h2>
             <span className="bg-[#FDF3E1] text-[#9E3D00] text-[11px] font-bold px-2 py-0.5 rounded-full select-none">
-              {conversations.length}
+              {totalConversations}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5 text-[#756A63]">
-            <button
-              type="button"
-              onClick={onNewMessage}
+            <Link
+              to={ROUTES.POSTS.LIST}
+              onClick={onClose}
               className="p-1.5 rounded-lg hover:bg-[#FAF6F0] hover:text-[#9E3D00] transition-colors cursor-pointer"
-              title="Soạn tin nhắn mới"
-              aria-label="Soạn tin nhắn mới"
+              title="Chọn bài đăng để nhắn tin"
+              aria-label="Chọn bài đăng để nhắn tin"
             >
               <SquarePen className="w-4 h-4" />
-            </button>
+            </Link>
             <button
               type="button"
+              onClick={onRefresh}
               className="p-1.5 rounded-lg hover:bg-[#FAF6F0] hover:text-[#2D241E] transition-colors cursor-pointer"
-              title="Tùy chọn tin nhắn"
-              aria-label="Tùy chọn tin nhắn"
+              title="Tải lại hộp thư"
+              aria-label="Tải lại hộp thư"
             >
-              <MoreHorizontal className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -168,7 +177,12 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
       {/* 2. BODY SCROLLABLE: DANH SÁCH CUỘC HỘI THOẠI               */}
       {/* ========================================================= */}
       <div className="flex-1 overflow-y-auto divide-y divide-[#EFE6DC]/50 scrollbar-thin">
-        {filteredConversations.length === 0 ? (
+        {inboxStatus === 'loading' && <p role="status" className="p-4 text-sm text-text-muted">Đang tải hội thoại…</p>}
+        {inboxStatus === 'error' && <div role="alert" className="space-y-1 p-4 text-sm text-red-700">
+          <p>Không tải được hộp thư.</p>
+          <button type="button" className="ui-text-link" onClick={onRefresh}>Thử lại</button>
+        </div>}
+        {filteredConversations.length === 0 && inboxStatus === 'ready' ? (
           <div className="py-12 px-6 flex flex-col items-center justify-center text-center text-[#756A63]">
             <MessageSquareOff className="w-9 h-9 text-[#C8B8A6] stroke-[1.5] mb-2" />
             <p className="text-[13px] font-medium text-[#2D241E]">
@@ -182,17 +196,19 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
           filteredConversations.map((item) => {
             const isSelected = selectedConversationId === item.conversation_id;
             const isUnread = !item.last_message.is_read;
+            const university = item.partner.university.trim();
 
             return (
-              <div
+              <button
+                type="button"
                 key={item.conversation_id}
                 onClick={() => onSelectConversation(item)}
-                className={`p-3.5 hover:bg-[#FAF6F0] transition-colors cursor-pointer flex items-start gap-3 relative ${
+                className={`w-full text-left p-3.5 hover:bg-[#FAF6F0] transition-colors cursor-pointer flex items-start gap-3 relative ${
                   isSelected ? 'bg-[#FDF3E1]' : isUnread ? 'bg-[#FFFDF9]' : 'bg-white'
                 }`}
               >
                 {/* Avatar có chấm xanh online */}
-                <div className="relative shrink-0">
+                <span className="relative shrink-0">
                   <ApiImage
                     src={item.partner.avatar}
                     alt={item.partner.full_name}
@@ -204,14 +220,15 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
                       className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#1E824C] ring-2 ring-white"
                     />
                   )}
-                </div>
+                </span>
 
                 {/* Nội dung hội thoại */}
-                <div className="flex-1 min-w-0 pr-3">
+                <span className="flex-1 min-w-0 pr-3">
                   {/* Tên & Thời gian */}
-                  <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <span className="flex items-center justify-between gap-1 mb-0.5">
                     <span className="font-heading font-bold text-[13.5px] text-[#2D241E] truncate">
-                      {item.partner.full_name} ({item.partner.university})
+                      {item.partner.full_name}
+                      {university ? ` (${university})` : null}
                     </span>
                     <span
                       className={`text-[11px] shrink-0 font-body ${
@@ -220,10 +237,10 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
                     >
                       {item.last_message.created_at}
                     </span>
-                  </div>
+                  </span>
 
                   {/* Tin nhắn xem trước */}
-                  <p
+                  <span
                     className={`text-[12.5px] line-clamp-1 mb-1.5 font-body ${
                       isUnread
                         ? 'text-[#2D241E] font-semibold'
@@ -231,7 +248,7 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
                     }`}
                   >
                     {item.last_message.content}
-                  </p>
+                  </span>
 
                   {/* Chip trạng thái món đồ giao dịch */}
                   {item.trade_context && (
@@ -247,7 +264,7 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
                       {item.trade_context.title}
                     </span>
                   )}
-                </div>
+                </span>
 
                 {/* Chấm unread bên phải */}
                 {isUnread && (
@@ -256,7 +273,7 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
                     className="w-2.5 h-2.5 rounded-full bg-[#9E3D00] shrink-0 mt-3 absolute right-3.5 top-3.5"
                   />
                 )}
-              </div>
+              </button>
             );
           })
         )}
@@ -265,19 +282,12 @@ export const MessageDropdown: React.FC<MessageDropdownProps> = ({
       {/* ========================================================= */}
       {/* 3. FOOTER CỦA DROPDOWN                                    */}
       {/* ========================================================= */}
-      <div className="p-3 border-t border-[#EFE6DC] bg-white text-center shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            if (filteredConversations[0]) {
-              onSelectConversation(filteredConversations[0]);
-            }
-          }}
-          className="font-body text-[13px] font-bold text-[#9E3D00] hover:text-[#7C2D12] hover:underline transition-colors cursor-pointer"
-        >
-          Xem tất cả trong Hộp thư →
-        </button>
-      </div>
+      {(!fullPage || hasMoreConversations) && <div className="flex flex-wrap justify-center gap-4 p-3 border-t border-[#EFE6DC] bg-white shrink-0">
+        {hasMoreConversations && <button type="button" className="ui-text-link" onClick={onLoadMore} disabled={isLoadingMore}>
+          {isLoadingMore ? 'Đang tải thêm…' : 'Tải thêm hội thoại'}
+        </button>}
+        {!fullPage && <Link to={ROUTES.CHAT} onClick={onClose} className="ui-text-link">Xem tất cả trong Hộp thư →</Link>}
+      </div>}
     </div>
   );
 };

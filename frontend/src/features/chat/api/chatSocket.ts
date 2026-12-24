@@ -3,6 +3,9 @@ import { tokenStorage } from '@/utils/tokenStorage';
 
 import { ChatWsEventPayload } from '../types';
 
+const HEARTBEAT_MS = 30_000;
+const RECONNECT_MS = 4_000;
+
 /**
  * WebSocket client cho `/ws/chat` theo đặc tả OpenAPI v1.4.0:
  * - Không gắn JWT vào URL
@@ -14,6 +17,7 @@ export class UniPassChatSocket {
   private onEvent: (event: ChatWsEventPayload) => void;
   private shouldReconnect = false;
   private reconnectTimer: number | null = null;
+  private heartbeat: number | null = null;
 
   constructor(onEvent: (event: ChatWsEventPayload) => void) {
     this.onEvent = onEvent;
@@ -50,18 +54,26 @@ export class UniPassChatSocket {
       ws.onmessage = (msgEvent) => {
         try {
           const parsed = JSON.parse(String(msgEvent.data)) as ChatWsEventPayload;
+          if (parsed.type === 'AUTHENTICATED' && this.heartbeat === null) {
+            this.heartbeat = window.setInterval(() => {
+              if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'PING' }));
+            }, HEARTBEAT_MS);
+          }
           this.onEvent(parsed);
         } catch {
           // Bỏ qua frame không đúng JSON
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = ({ code }) => {
+        if (this.socket !== ws) return;
         this.socket = null;
-        if (this.shouldReconnect) {
+        this.stopHeartbeat();
+        if (this.shouldReconnect && code !== 1008) {
           this.reconnectTimer = window.setTimeout(() => {
+            this.reconnectTimer = null;
             this.connect();
-          }, 4000);
+          }, RECONNECT_MS);
         }
       };
     } catch {
@@ -69,8 +81,16 @@ export class UniPassChatSocket {
     }
   }
 
+  private stopHeartbeat(): void {
+    if (this.heartbeat !== null) {
+      window.clearInterval(this.heartbeat);
+      this.heartbeat = null;
+    }
+  }
+
   disconnect(): void {
     this.shouldReconnect = false;
+    this.stopHeartbeat();
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

@@ -27,7 +27,7 @@ export interface LocationMapProps {
   editable?: boolean;
   onSelect?: (point: MapPoint) => void;
 }
-export interface MeetingPanelProps { offer: ExchangeRequest; currentUserId: number }
+export interface MeetingPanelProps { offer: ExchangeRequest; currentUserId: number; initiallyEditing?: boolean }
 export interface MeetingEditorProps {
   meeting: MeetingLocation;
   canEdit: boolean;

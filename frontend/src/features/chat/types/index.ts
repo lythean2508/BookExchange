@@ -1,10 +1,10 @@
 import { ChatMessageDTO } from '@/types/api';
 
-export type ChatSocketStatus =
-  | 'DISCONNECTED'
-  | 'CONNECTING'
-  | 'AUTHENTICATING'
-  | 'CONNECTED';
+export interface ChatMeetingProps {
+  itemId: number;
+  partnerId: number;
+  currentUserId: number;
+}
 
 export interface GetConversationsParams {
   page?: number;
@@ -16,12 +16,14 @@ export interface GetMessagesParams {
   size?: number;
 }
 
-export interface ChatWsEventPayload {
-  data?: ChatMessageDTO | {conversationId?:number;throughMessageId?:number;readerId?:number};
-  type: 'AUTH_OK' | 'MESSAGE_CREATED' | 'MESSAGES_READ' | 'ERROR' | string;
-  conversationId?: number;
-  message?: ChatMessageDTO;
-  throughMessageId?: number;
-  readerId?: number;
-  error?: string;
+export interface ChatReadReceipt {
+  conversationId: number;
+  throughMessageId: number;
+  readerId: number;
 }
+
+export type ChatWsEventPayload =
+  | { type: 'AUTHENTICATED' | 'PONG' }
+  | { type: 'MESSAGE_CREATED'; data: ChatMessageDTO }
+  | { type: 'MESSAGES_READ'; data: ChatReadReceipt }
+  | { type: 'NOTIFICATION_CREATED' | 'NOTIFICATIONS_AVAILABLE' | 'NOTIFICATIONS_READ' | 'MEETING_UPDATED' | 'EXCHANGE_UPDATED' | 'ERROR' };

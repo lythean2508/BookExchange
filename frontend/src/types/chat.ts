@@ -42,6 +42,7 @@ export interface ChatMessage {
   content: string;
   message_type: ChatMessageType;
   created_at: string;
+  is_read?: boolean;
   attachment?: ChatMessageAttachment;
 }
 
@@ -53,7 +54,13 @@ export interface MessageDropdownProps {
   conversations: ConversationItem[];
   selectedConversationId?: number | null;
   onSelectConversation: (conversation: ConversationItem) => void;
-  onNewMessage?: () => void;
+  fullPage?: boolean;
+  totalConversations: number;
+  inboxStatus: ChatLoadStatus;
+  hasMoreConversations: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
+  onRefresh: () => void;
   className?: string;
 }
 
@@ -69,9 +76,13 @@ export interface FloatingChatWindowProps {
     type?: ChatMessageType,
     attachment?: ChatMessageAttachment
   ) => Promise<boolean>;
-  onScheduleMeetup?: () => void;
+  historyStatus: ChatLoadStatus;
+  onRetryHistory: () => void;
+  onReadingChange: (reading: boolean) => void;
   className?: string;
 }
+
+export type ChatLoadStatus = 'loading' | 'ready' | 'error';
 
 export interface MessageNavButtonProps {
   className?: string;
@@ -94,6 +105,15 @@ export interface ChatContextType {
   messagesMap: Record<number, ChatMessage[]>;
   activeConversation: ConversationItem;
   unreadCount: number;
+  totalConversations: number;
+  inboxStatus: ChatLoadStatus;
+  hasMoreConversations: boolean;
+  isLoadingMore: boolean;
+  loadMoreConversations: () => void;
+  refreshInbox: () => void;
+  historyStatus: ChatLoadStatus;
+  retryHistory: () => void;
+  setReading: (reading: boolean) => void;
   isDropdownOpen: boolean;
   isChatWindowOpen: boolean;
   openMessageDropdown: () => void;
@@ -106,6 +126,5 @@ export interface ChatContextType {
     type?: ChatMessageType,
     attachment?: ChatMessageAttachment
   ) => Promise<boolean>;
-  scheduleMeetup: () => void;
   openChatWithPartner: (params: OpenChatWithPartnerParams) => void;
 }

@@ -1,6 +1,6 @@
 import { useToast } from '@/components/feedback/Toast';
 import { ApiImage } from '@/components/ui/ApiImage';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useRef, useEffect } from 'react';
 import {
   Minus,
   Maximize2,
@@ -15,6 +15,8 @@ import type { FloatingChatWindowProps } from '@/types';
 import { validateImages } from '@/api/contracts';
 import { useConversation } from '@/features/chat/hooks/useConversation';
 
+const ChatMeeting = lazy(() => import('@/features/chat/components/ChatMeeting'));
+
 export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
   isOpen,
   onClose,
@@ -23,7 +25,9 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
   currentUserId = 0,
   onSendMessage,
   onSendImage,
-  onScheduleMeetup,
+  historyStatus,
+  onRetryHistory,
+  onReadingChange,
   className = '',
 }) => {
   const [inputText, setInputText] = useState('');
@@ -33,26 +37,33 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
   const detail = useConversation(conversation.conversation_id, isOpen);
   const [isMinimized, setIsMinimized] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showMeeting, setShowMeeting] = useState(false);
   const chatFeedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const {showToast}=useToast();
 
   // Auto-scroll chat feed ONLY without scrolling the window or homepage
+  const lastMessageId = messages.at(-1)?.message_id;
   useEffect(() => {
-    if (isOpen && !isMinimized && chatFeedRef.current) {
+    if (isOpen && !isMinimized && !showMeeting && chatFeedRef.current) {
       chatFeedRef.current.scrollTo({
         top: chatFeedRef.current.scrollHeight,
         behavior: 'smooth',
       });
     }
-  }, [messages, isOpen, isMinimized]);
+  }, [lastMessageId, isOpen, isMinimized, showMeeting]);
 
   // Focus input on open without scrolling the page
   useEffect(() => {
-    if (isOpen && !isMinimized) {
+    if (isOpen && !isMinimized && !showMeeting) {
       inputRef.current?.focus({ preventScroll: true });
     }
-  }, [isOpen, isMinimized]);
+  }, [isOpen, isMinimized, showMeeting]);
+
+  useEffect(() => {
+    onReadingChange(isOpen && !isMinimized && !showMeeting);
+    return () => onReadingChange(false);
+  }, [isOpen, isMinimized, showMeeting, onReadingChange]);
 
   const handleSend = async (e?: React.FormEvent) => {
     if (e) {
@@ -70,13 +81,6 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
     finally {pending.current=false;setSending(false);}
   };
 
-  const handleQuickLocation = (e?: React.MouseEvent) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    setInputText('Mình muốn thống nhất điểm hẹn tại: ');inputRef.current?.focus();
-  };
   const handleQuickOffer=()=>{setInputText(`Mình muốn trao đổi về bài: ${conversation.trade_context?.title||''}`);inputRef.current?.focus();};
   const handleImageClick=()=>imageInput.current?.click();
   const handleImageFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -104,7 +108,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
           ? 'fixed inset-4 sm:inset-10 z-[60] w-auto h-auto max-w-4xl mx-auto'
           : isMinimized
           ? 'w-[320px] h-[52px]'
-          : 'w-[390px] max-w-[calc(100vw-32px)] h-[550px] max-h-[580px]'
+          : 'w-[390px] max-w-[calc(100vw-32px)] h-[550px] max-h-[calc(100dvh-32px)]'
       } ${className}`}
     >
       {/* ========================================================= */}
@@ -191,27 +195,31 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
                 </span>
               </div>
 
-              <button
+              {conversation.item_id && <button
                 type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (onScheduleMeetup) {
-                    onScheduleMeetup();
-                  } else {
-                    handleQuickLocation(e);
-                  }
-                }}
+                aria-expanded={showMeeting}
+                onClick={() => setShowMeeting(value => !value)}
                 className="h-[26px] px-2.5 rounded-full bg-white border border-[#9E3D00] text-[#9E3D00] text-[11px] font-semibold hover:bg-[#FDF3E1] transition-colors shrink-0 flex items-center gap-1 active:scale-95 cursor-pointer shadow-xs"
               >
                 <span>
                   <MapPin className="w-3 h-3 inline-block mr-1 -mt-0.5" />
-                  Hẹn gặp KTX
+                  {showMeeting ? 'Về tin nhắn' : 'Điểm hẹn'}
                 </span>
-              </button>
+              </button>}
             </div>
           )}
 
+          {showMeeting && conversation.item_id ? (
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <Suspense fallback={<p role="status" className="text-sm">Đang mở điểm hẹn…</p>}>
+                <ChatMeeting
+                  itemId={conversation.item_id}
+                  partnerId={conversation.partner.user_id}
+                  currentUserId={currentUserId}
+                />
+              </Suspense>
+            </div>
+          ) : <>
           {/* ========================================================= */}
           {/* 3. KHU VỰC FEED TIN NHẮN (SCROLLABLE)                     */}
           {/* ========================================================= */}
@@ -219,6 +227,18 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
             ref={chatFeedRef}
             className="flex-1 bg-[#FAF6F0]/60 p-4 space-y-3.5 overflow-y-auto scrollbar-thin"
           >
+            {historyStatus === 'loading' && messages.length === 0 && (
+              <p role="status" className="text-center text-xs text-text-muted">Đang tải tin nhắn…</p>
+            )}
+            {historyStatus === 'error' && (
+              <div role="alert" className="space-y-1 text-center text-xs text-red-700">
+                <p>Không tải đủ lịch sử tin nhắn.</p>
+                <button type="button" className="ui-text-link" onClick={onRetryHistory}>Thử lại</button>
+              </div>
+            )}
+            {historyStatus === 'ready' && messages.length === 0 && (
+              <p className="text-center text-xs text-text-muted">Chưa có tin nhắn. Gửi lời nhắn đầu tiên nhé.</p>
+            )}
             {/* Mốc thời gian căn giữa */}
             <div className="flex justify-center">
               <span className="bg-[#F3E9DD] text-[#756A63] text-[11px] font-medium px-3 py-0.5 rounded-full shadow-2xs font-body">
@@ -292,7 +312,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
                       isMe ? 'text-right' : 'text-left pl-9'
                     }`}
                   >
-                    {msg.created_at} {isMe && '• Đã gửi'}
+                    {msg.created_at} {isMe && (msg.is_read ? '• Đã xem' : '• Đã gửi')}
                   </span>
                 </div>
               );
@@ -323,20 +343,10 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
 
               <button
                 type="button"
-                onClick={handleQuickLocation}
-                className="p-1.5 rounded-full hover:bg-[#FAF6F0] hover:text-[#9E3D00] transition-colors cursor-pointer"
-                title="Ghim điểm hẹn an toàn KTX"
-                aria-label="Ghim điểm hẹn"
-              >
-                <MapPin className="w-[18px] h-[18px]" />
-              </button>
-
-              <button
-                type="button"
                 onClick={handleQuickOffer}
                 className="p-1.5 rounded-full hover:bg-[#FAF6F0] hover:text-[#1E824C] transition-colors cursor-pointer"
-                title="Gửi đề xuất trao đổi đồ nhanh"
-                aria-label="Gửi đề xuất đổi đồ"
+                title="Soạn lời nhắn về bài đăng"
+                aria-label="Soạn lời nhắn về bài đăng"
               >
                 <ArrowLeftRight className="w-[18px] h-[18px]" />
               </button>
@@ -370,6 +380,7 @@ export const FloatingChatWindow: React.FC<FloatingChatWindowProps> = ({
               <Send className="w-3.5 h-3.5" />
             </button>
           </form>
+          </>}
         </>
       )}
     </div>

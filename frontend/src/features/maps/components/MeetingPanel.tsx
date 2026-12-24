@@ -9,10 +9,10 @@ import { MeetingDistance } from './MeetingDistance';
 
 const LocationMap = lazy(() => import('./LocationMap'));
 
-export function MeetingPanel({ offer, currentUserId }: MeetingPanelProps) {
+export function MeetingPanel({ offer, currentUserId, initiallyEditing = false }: MeetingPanelProps) {
   const participant = currentUserId === offer.senderId || currentUserId === offer.receiverId;
   const query = useMeeting(offer.requestId, participant);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(initiallyEditing);
   const meeting = query.data?.data;
   const editable = canEditMeeting(offer.status, currentUserId, offer.senderId, offer.receiverId);
   const point = meeting ? meetingPoint(meeting) : null;

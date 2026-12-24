@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { MainLayout } from '@/layouts/MainLayout';
+import MessageInbox from '@/layouts/MainLayout/MessageInbox';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { ROUTES } from '@/constants/routes';
 import { Spinner } from '@/components/ui/Spinner';
@@ -133,6 +134,7 @@ export const AppRoutes: React.FC = () => {
               </ProtectedRoute>
             }
           />
+          <Route path={ROUTES.CHAT} element={<ProtectedRoute><MessageInbox fullPage /></ProtectedRoute>} />
           <Route path={ROUTES.POSTS.LIST} element={<PostListPage />} />
           <Route path={ROUTES.POSTS.DETAIL()} element={<ProductDetailPage />} />
           <Route path="/posts/:id" element={<ProductDetailPage />} />
