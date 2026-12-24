@@ -3,18 +3,20 @@ import { useLocation } from 'react-router-dom';
 
 /**
  * Component hỗ trợ tự động cuộn lên đầu trang (0, 0)
- * khi người dùng chuyển hướng giữa các trang trong ứng dụng React Router SPA.
+ * khi chuyển trang mà không có liên kết đến một mục cụ thể.
  */
 export const ScrollToTop: React.FC = () => {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
 
   useEffect(() => {
+    if (hash) return;
+
     window.scrollTo({
       top: 0,
       left: 0,
       behavior: 'instant',
     });
-  }, [pathname]);
+  }, [pathname, hash]);
 
   return null;
 };

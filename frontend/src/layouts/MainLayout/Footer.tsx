@@ -1,9 +1,23 @@
-import { Link } from 'react-router-dom';
-import { Leaf, MapPin, MessageCircle, ArrowUpRight } from 'lucide-react';
-import { BrandMark } from '@/components/ui/BrandMark';
+import { useLayoutEffect, useRef } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
+
 import { ROUTES } from '@/constants/routes';
+import { MeetingSafetyRules } from '@/components/common/MeetingSafetyRules';
+import { BrandMark } from '@/components/ui/BrandMark';
 
 export function Footer() {
+  const location = useLocation();
+  const safetySection = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const section = safetySection.current;
+    if (section && location.hash === `#${section.id}`) {
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    }
+  }, [location]);
+
   return (
     <footer className="border-t border-border-card bg-[#F2EDE4] mt-auto">
       <div className="page-container py-10 sm:py-12">
@@ -44,27 +58,11 @@ export function Footer() {
               </Link>
             </nav>
           </div>
-          <section id="safe-rules" aria-labelledby="safe-rules-title">
+          <section ref={safetySection} id="safe-rules" tabIndex={-1} aria-labelledby="safe-rules-title">
             <h2 id="safe-rules-title" className="text-sm font-semibold mb-4">
               Trao đổi an toàn, ngay gần bạn
             </h2>
-            <ul className="text-xs text-text-muted space-y-3 leading-relaxed">
-              <li className="flex gap-2">
-                <MapPin size={15} className="shrink-0 text-secondary-600" /> Hẹn
-                gặp ở trường hoặc nơi công cộng.
-              </li>
-              <li className="flex gap-2">
-                <MessageCircle
-                  size={15}
-                  className="shrink-0 text-secondary-600"
-                />{' '}
-                Thống nhất tình trạng, giá và điểm hẹn trước.
-              </li>
-              <li className="flex gap-2">
-                <Leaf size={15} className="shrink-0 text-secondary-600" /> Kiểm
-                tra đồ trực tiếp trước khi xác nhận.
-              </li>
-            </ul>
+            <MeetingSafetyRules />
           </section>
         </div>
         <div className="mt-8 pt-5 border-t border-[#DFD6C9] flex flex-wrap items-center justify-between gap-3 text-[10px] text-text-muted">

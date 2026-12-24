@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Crosshair, MapPin, Search, Save } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/feedback/Toast';
+import { MeetingSafetyRules } from '@/components/common/MeetingSafetyRules';
 import { mapsApi } from '../api/mapsApi';
 import { useCampusLocations, useMapConfig, useMapSearch, useSaveMeeting } from '../hooks/useMaps';
 import type { MapPoint, MeetingConflict, MeetingDraft, MeetingEditorProps } from '../types';
@@ -98,6 +99,10 @@ export function MeetingEditor({ meeting, canEdit, onClose, onSaved, onReload }: 
   };
   return <div className="space-y-4 border-t border-[#E6DACD] pt-4">
     <p className="text-xs leading-relaxed text-[#756A63]">Tìm địa chỉ, bấm lên bản đồ hoặc dùng vị trí hiện tại. Kiểm tra ghim và giờ hẹn rồi bấm lưu để hai bên cùng xem.</p>
+    <section aria-labelledby={`${id}-safety`} className="space-y-2 rounded-xl border border-border-card bg-[var(--warning-50)] p-3">
+      <h4 id={`${id}-safety`} className="text-sm font-semibold">Quy tắc hẹn gặp an toàn</h4>
+      <MeetingSafetyRules />
+    </section>
     <fieldset disabled={!editable} className="space-y-4 min-w-0">
       <div>
         <label htmlFor={`${id}-search`} className="block text-xs font-semibold mb-1.5">Tìm địa chỉ tại Việt Nam</label>
